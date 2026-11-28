@@ -216,7 +216,7 @@ releases:
     namespace: agents
     condition: webhook.enabled
     chart: oci://harbor.szymonrichert.pl/charts/agents-webhook
-    version: 0.1.0-main.f665f11
+    version: 0.1.0-main.7c08f67
     timeout: 600
     needs:
       - agents/agents-webhook-db
@@ -230,7 +230,7 @@ releases:
     namespace: agents
     condition: schedule.enabled
     chart: oci://harbor.szymonrichert.pl/charts/agents-schedule
-    version: 0.1.0-main.5a09136
+    version: 0.1.0-main.52c5712
     timeout: 600
     needs:
       - agents/agents-schedule-db
@@ -243,7 +243,7 @@ releases:
   - name: agents-taskboard
     namespace: agents
     chart: oci://harbor.szymonrichert.pl/charts/agents-taskboard
-    version: 0.1.0-main.4b01a70
+    version: 0.1.0-main.09c4b39
     timeout: 600
     needs:
       - agents/agents-taskboard-db
@@ -266,7 +266,7 @@ releases:
     namespace: agents
     condition: appConnector.enabled
     chart: oci://harbor.szymonrichert.pl/charts/agents-app-connector
-    version: 0.1.0-main.3cc9fec
+    version: 0.1.0-main.55698e9
     timeout: 600
     needs:
       - agents/agents-app-connector-db
@@ -285,7 +285,7 @@ releases:
   - name: agents-usage
     namespace: agents
     chart: oci://harbor.szymonrichert.pl/charts/agents-usage
-    version: 0.1.0-main.c9b0e53
+    version: 0.1.0-main.c0e8365
     timeout: 600
     needs:
       - agents/agents-usage-db
@@ -298,7 +298,7 @@ releases:
   - name: agents-history
     namespace: agents
     chart: oci://harbor.szymonrichert.pl/charts/agents-history
-    version: 0.1.0-main.bdeac74
+    version: 0.1.0-main.6ae007f
     timeout: 600
     needs:
       - agents/agents-history-db
@@ -310,7 +310,7 @@ releases:
   - name: agents-vault
     namespace: agents
     chart: oci://harbor.szymonrichert.pl/charts/agents-vault
-    version: 0.1.0-main.67e3846
+    version: 0.1.0-main.1812705
     timeout: 600
     needs:
       - agents/agents-vault-db
@@ -323,7 +323,7 @@ releases:
   - name: agents-mindmap
     namespace: agents
     chart: oci://harbor.szymonrichert.pl/charts/agents-mindmap
-    version: 0.1.0-main.g6450b21
+    version: 0.1.0-main.g9424465
     timeout: 600
     needs:
       - agents/agents-mindmap-db
@@ -337,7 +337,7 @@ releases:
     namespace: agents
     condition: matrixConnector.enabled
     chart: oci://harbor.szymonrichert.pl/charts/agents-matrix-connector
-    version: 0.1.0-main.39111db
+    version: 0.1.0-main.6c66962
     timeout: 600
     needs:
       - agents/agents-matrix-connector-db
@@ -357,7 +357,7 @@ releases:
   - name: agents-web
     namespace: agents
     chart: oci://harbor.szymonrichert.pl/charts/agents-web
-    version: 0.1.0-main.3854f4e
+    version: 0.1.0-main.4fa4560
     timeout: 600
     needs:
       - agents/agents-webhook
