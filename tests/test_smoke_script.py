@@ -57,7 +57,6 @@ ACTIVITY_BODY = json.dumps(
 # Stands in for the in-pod python of smoke step 6a: reads the body on stdin and prints what the real script prints after the status.
 FAKE_HAS_LINES = """\
 import json
-import math
 import sys
 
 try:
@@ -1633,7 +1632,8 @@ def test_workspace_cache_step_failures(api, fakebin, setup, needle):
     if "cache_carries" in setup:
         assert "grep: no match" in r.stderr
     if "volume_state" in setup:
-        assert "failed" in r.stderr
+        assert re.search(r"cache: volume \S+ failed(\s|$)", r.stderr)
+        assert "not ready" not in r.stderr
         assert _cache_posts(api) == []
     else:
         assert len(_cache_posts(api)) == 2 - ("save_empty_polls" in setup)
