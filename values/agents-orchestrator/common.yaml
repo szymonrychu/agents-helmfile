@@ -218,11 +218,12 @@ cache:
       existingSecret: agents-workspace-cache
   # Cleanup sweep of stale archives. These values are the seed the orchestrator uses until the policy is saved
   # in Settings > Backups; after that the database row wins (check GET /api/v1/backups/cleanup/settings).
-  # dryRun stays true from the named-backups release (8.1.0) until the object migration ran and restores of
-  # migrated names are verified: the new sweep also deletes unowned objects and old versions.
+  # dryRun is false: on 2026-11-29 Szymon approved turning the sweep on (decision 1007 on T-772), after the
+  # bucket agents-workspace-cache filled its 100G quota and every volume save failed with 403. The live policy
+  # was also switched through PUT /api/v1/backups/cleanup/settings.
   sweep:
     enabled: true
-    dryRun: true
+    dryRun: false
     retentionDays: 30
     keepNewest: 3
     intervalSeconds: 21600
