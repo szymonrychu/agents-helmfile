@@ -2,6 +2,7 @@
 
 import base64
 import json
+import math
 import os
 import re
 import shutil
@@ -56,6 +57,7 @@ ACTIVITY_BODY = json.dumps(
 # Stands in for the in-pod python of smoke step 6a: reads the body on stdin and prints what the real script prints after the status.
 FAKE_HAS_LINES = """\
 import json
+import math
 import sys
 
 try:
@@ -170,6 +172,9 @@ class _Api:
         self.cache_available = True
         self.cache_carries = True
         self.cache_init_fails_a = False
+        self.volume_state = "ready"
+        # GETs of the saved volume that still report no current_version (math.inf: the save never lands)
+        self.save_empty_polls: float = 0
         self.volume_delete_conflicts = 0
         self.volume_delete_codes: list[int] = []
         self.volumes: dict[str, dict] = {}
@@ -416,8 +421,11 @@ class _Api:
                 vol = api.volumes.get(m[1]) if m else None
                 if vol is None or vol["deleted"]:
                     return False
-                view = {"id": m[1], "name": vol["name"], "state": "ready"}
+                view = {"id": m[1], "name": vol["name"], "state": api.volume_state}
                 view["current_version"] = vol["version"]
+                if vol["version"] and api.save_empty_polls > 0:
+                    api.save_empty_polls -= 1
+                    view["current_version"] = ""
                 self._send(200, json.dumps(view))
                 return True
 
@@ -1564,8 +1572,10 @@ def _cache_posts(api):
     return [c for c in posts if "-cache-" in c["slug"]]
 
 
-def test_workspace_cache_round_trip_passes(api, fakebin):
-    r = _run(api, fakebin, "any-mcp: http://x - Connected")
+@pytest.mark.parametrize("empty_polls", [0, 1])
+def test_workspace_cache_round_trip_passes(api, fakebin, empty_polls):
+    api.save_empty_polls = empty_polls
+    r = _run(api, fakebin, "any-mcp: http://x - Connected", smoke_timeout="20")
     assert r.returncode == 0, r.stdout + r.stderr
     assert ("GET", "/api/v1/meta") in api.methods()
     (vol,) = api.volumes.values()
@@ -1605,12 +1615,28 @@ def test_workspace_cache_unavailable_fails(api, fakebin):
     assert api.volumes == {}
 
 
-def test_workspace_cache_marker_missing_fails(api, fakebin):
-    api.cache_carries = False
-    r = _run(api, fakebin, "any-mcp: http://x - Connected")
+@pytest.mark.parametrize(
+    ("setup", "needle"),
+    [
+        ({"cache_carries": False}, "the volume did not carry the marker"),
+        ({"volume_state": "failed"}, "cache: volume"),
+        ({"save_empty_polls": math.inf}, "has no saved version within 6s"),
+    ],
+    ids=["marker-missing", "volume-failed", "save-never-lands"],
+)
+def test_workspace_cache_step_failures(api, fakebin, setup, needle):
+    for key, value in setup.items():
+        setattr(api, key, value)
+    r = _run(api, fakebin, "any-mcp: http://x - Connected", smoke_timeout="6")
     assert r.returncode != 0
-    assert "the volume did not carry the marker" in r.stderr
-    assert "grep: no match" in r.stderr
+    assert needle in r.stderr
+    if "cache_carries" in setup:
+        assert "grep: no match" in r.stderr
+    if "volume_state" in setup:
+        assert "failed" in r.stderr
+        assert _cache_posts(api) == []
+    else:
+        assert len(_cache_posts(api)) == 2 - ("save_empty_polls" in setup)
 
 
 @pytest.mark.parametrize(("conflicts", "codes"), [(0, [202]), (1, [409, 202])])
