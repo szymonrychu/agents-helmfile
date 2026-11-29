@@ -721,7 +721,7 @@ class _Api:
         texts = ["unrelated"]
         if self.frame_in_events:
             texts.append(
-                f'<session-message from="{a_slug}" id="{MESSAGE_ID}">\nsmoke ping\n</session-message>'
+                f'<message-in channel="session" from="{a_slug}" id="{MESSAGE_ID}">\nsmoke ping\n</message-in>'
             )
         events = [
             {"id": i, "type": "user_message", "data": {"text": t}} for i, t in enumerate(texts, 1)
