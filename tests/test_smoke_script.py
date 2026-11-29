@@ -166,11 +166,15 @@ class _Api:
         self.run_session: str | None = "sid-sched"
         self.schedule_delete_status = 204
         self.readyz_status = 200
-        # workspace cache fakes: the store maps a cache key to the marker the last deleted session wrote
+        # volume backup_restore fakes: the volume keeps the marker the last deleted session wrote when it is saved
         self.cache_available = True
         self.cache_carries = True
         self.cache_init_fails_a = False
-        self.cache_store: dict[str, str] = {}
+        self.volume_delete_conflicts = 0
+        self.volume_delete_codes: list[int] = []
+        self.volumes: dict[str, dict] = {}
+        self.presets: dict[str, dict] = {}
+        self.preset_deleted: set[str] = set()
         self.cache_sessions: dict[str, dict] = {}
         # matrix connector fakes (same server)
         self.matrix_user = MATRIX_USER
@@ -329,7 +333,7 @@ class _Api:
                     self._send(200, json.dumps({"id": MESSAGE_ID, "status": api.message_status}))
                 elif path == "/api/v1/sessions/sid-msg-b/events":
                     self._send(200, json.dumps(api.b_events()))
-                elif self._cache_get() or self._cont_get():
+                elif self._cache_get() or self._volume_get() or self._cont_get():
                     pass
                 else:
                     self._send(404, "{}")
@@ -395,33 +399,65 @@ class _Api:
                 sess = api.cache_sessions.get(m[1]) if m else None
                 if sess is None or sess["deleted"]:
                     return False
-                key = sess["spec"]["cache"]["restore_key"]
-                script = sess["spec"]["init_scripts"][0]
-                restore = "restored" if key in api.cache_store else "miss"
                 if m[2]:
                     init = {"state": "succeeded", "exit_code": 0, "log_tail": ""}
-                    want = re.search(r'grep -qx "(\w+)" cache-marker', script)
-                    if want and api.cache_store.get(key) != want[1]:
+                    want = re.search(r'grep -qx "(\w+)" \S+/cache-marker', sess["script"])
+                    if want and api.volumes[sess["volume"]]["marker"] != want[1]:
                         init = {"state": "failed", "exit_code": 1, "log_tail": "grep: no match"}
                     if m[1] == "sid-cache-a" and api.cache_init_fails_a:
                         init = {"state": "failed", "exit_code": 2, "log_tail": "boom"}
-                    self._send(200, json.dumps({"scripts": [script], "status": init}))
+                    self._send(200, json.dumps({"scripts": [sess["script"]], "status": init}))
                 else:
-                    status = {
-                        "cache": {
-                            "restore_resolved": key,
-                            "restore": {"state": restore},
-                            "save": None,
-                        }
-                    }
-                    self._send(
-                        200, json.dumps({"id": m[1], "spec": sess["spec"], "status": status})
-                    )
+                    self._send(200, json.dumps({"id": m[1], "preset_id": sess["preset_id"]}))
                 return True
+
+            def _volume_get(self):
+                m = re.fullmatch(r"/api/v1/volumes/(vol-\d+)", self.path)
+                vol = api.volumes.get(m[1]) if m else None
+                if vol is None or vol["deleted"]:
+                    return False
+                view = {"id": m[1], "name": vol["name"], "state": "ready"}
+                view["current_version"] = vol["version"]
+                self._send(200, json.dumps(view))
+                return True
+
+            def _volume_post(self, created):
+                vid = f"vol-{len(api.volumes) + 1}"
+                api.volumes[vid] = {
+                    "name": created["name"],
+                    "marker": None,
+                    "version": None,
+                    "deleted": False,
+                }
+                self._send(201, json.dumps({"id": vid, "name": created["name"]}))
+
+            def _volume_delete(self):
+                vol = api.volumes.get(self.path.rsplit("/", 1)[1])
+                if vol is None or vol["deleted"]:
+                    code = 404
+                elif api.volume_delete_conflicts > 0:
+                    api.volume_delete_conflicts -= 1
+                    code = 409
+                else:
+                    vol["deleted"] = True
+                    code = 202
+                api.volume_delete_codes.append(code)
+                self._send(code, "{}")
+
+            def _preset_post(self, created):
+                pid = f"preset-cache-{len(api.presets) + 1}"
+                api.presets[pid] = created
+                self._send(201, json.dumps({"id": pid, "name": created["name"]}))
 
             def _cache_create(self, created):
                 sid = "sid-cache-" + created["slug"][-1]
-                api.cache_sessions[sid] = {"spec": created["spec"], "deleted": False}
+                spec = api.presets[created["preset_id"]]["spec"]
+                api.cache_sessions[sid] = {
+                    "preset_id": created["preset_id"],
+                    "script": spec["init_scripts"][0],
+                    "volume": spec["volumes"][0]["volume"],
+                    "deleted": False,
+                }
                 self._send(201, json.dumps({"id": sid, "slug": created["slug"]}))
 
             def _cache_delete(self):
@@ -430,11 +466,11 @@ class _Api:
                     self._send(404, "{}")
                     return
                 sess["deleted"] = True
-                write = re.search(
-                    r"printf '%s\\n' \"(\w+)\" > cache-marker", sess["spec"]["init_scripts"][0]
-                )
+                write = re.search(r"printf '%s\\n' \"(\w+)\" > \S+/cache-marker", sess["script"])
                 if write and api.cache_carries:
-                    api.cache_store[sess["spec"]["cache"]["save_key"]] = write[1]
+                    api.volumes[sess["volume"]]["marker"] = write[1]
+                if write:
+                    api.volumes[sess["volume"]]["version"] = "v1"
                 self._send(202, json.dumps({"desired": "deleting"}))
 
             def _scale(self):
@@ -564,6 +600,12 @@ class _Api:
                 if self.path == "/api/v1/sessions/sid-1/leader":
                     self._leader_post()
                     return
+                if self.path == "/api/v1/volumes":
+                    self._volume_post(json.loads(api.requests[-1][2]))
+                    return
+                if self.path == "/api/v1/presets":
+                    self._preset_post(json.loads(api.requests[-1][2]))
+                    return
                 if self.path != "/api/v1/sessions":
                     self._send(404, "{}")
                     return
@@ -573,7 +615,7 @@ class _Api:
                     api.option_specs[option[1]] = created
                     self._send(201, json.dumps({"id": f"sid-{option[1]}", "slug": created["slug"]}))
                     return
-                if "cache" in (created.get("spec") or {}):
+                if re.search(r"-cache-[ab]$", created["slug"]):
                     self._cache_create(created)
                     return
                 api.spec = created.get("spec") or {}
@@ -624,6 +666,13 @@ class _Api:
                     return
                 if self.path.startswith("/api/v1/sessions/sid-cache-"):
                     self._cache_delete()
+                    return
+                if self.path.startswith("/api/v1/volumes/"):
+                    self._volume_delete()
+                    return
+                if self.path.startswith("/api/v1/presets/preset-cache-"):
+                    api.preset_deleted.add(self.path.rsplit("/", 1)[1])
+                    self._send(204, "")
                     return
                 if self.path != "/api/v1/sessions/sid-1":
                     self._send(404, "{}")
@@ -1512,29 +1561,37 @@ def test_schedule_port_forward_to_api_container(api, fakebin):
 
 def _cache_posts(api):
     posts = [json.loads(b) for m, p, b in api.requests if m == "POST" and p == "/api/v1/sessions"]
-    return [c for c in posts if "cache" in c["spec"]]
+    return [c for c in posts if "-cache-" in c["slug"]]
 
 
 def test_workspace_cache_round_trip_passes(api, fakebin):
     r = _run(api, fakebin, "any-mcp: http://x - Connected")
     assert r.returncode == 0, r.stdout + r.stderr
     assert ("GET", "/api/v1/meta") in api.methods()
-    a, b = _cache_posts(api)
-    assert (
-        a["spec"]["cache"]
-        == {
-            "restore_key": "smoke-workspace-cache",
-            "save_key": "smoke-workspace-cache",
-        }
-        == b["spec"]["cache"]
-    )
-    assert a["spec"]["replicas"] == 1 == b["spec"]["replicas"]
+    (vol,) = api.volumes.values()
+    assert vol["name"].endswith("-vol")
+    (vid,) = api.volumes
+    vol_body = next(json.loads(b) for m, p, b in api.requests if p == "/api/v1/volumes" and b)
+    assert vol_body["projects"] == ["default"]
+    pa, pb = api.presets.values()
+    for preset in (pa, pb):
+        assert preset["spec"]["replicas"] == 1
+        assert preset["spec"]["volumes"] == [{"volume": vid, "mode": "rw", "backup_restore": True}]
+    mount = f"/volumes/{vol['name']}"
     assert re.fullmatch(
-        r"printf '%s\\n' \"[0-9a-f]+\" > cache-marker", a["spec"]["init_scripts"][0]
+        r"printf '%s\\n' \"[0-9a-f]+\" > " + re.escape(mount) + "/cache-marker",
+        pa["spec"]["init_scripts"][0],
     )
-    assert re.fullmatch(r'grep -qx "[0-9a-f]+" cache-marker', b["spec"]["init_scripts"][0])
+    assert re.fullmatch(
+        r'grep -qx "[0-9a-f]+" ' + re.escape(mount) + "/cache-marker",
+        pb["spec"]["init_scripts"][0],
+    )
+    a, b = _cache_posts(api)
+    assert [a["preset_id"], b["preset_id"]] == list(api.presets)
     assert ("DELETE", "/api/v1/sessions/sid-cache-a") in api.methods()
     assert ("DELETE", "/api/v1/sessions/sid-cache-b") in api.methods()
+    assert api.preset_deleted == set(api.presets)
+    assert vol["deleted"]
     assert "cache" in r.stdout and "OK" in r.stdout
     assert "cleanup failed" not in r.stderr
 
@@ -1545,23 +1602,32 @@ def test_workspace_cache_unavailable_fails(api, fakebin):
     assert r.returncode != 0
     assert "workspace cache is not configured" in r.stderr
     assert _cache_posts(api) == []
+    assert api.volumes == {}
 
 
 def test_workspace_cache_marker_missing_fails(api, fakebin):
     api.cache_carries = False
     r = _run(api, fakebin, "any-mcp: http://x - Connected")
     assert r.returncode != 0
-    assert "workspace cache did not carry the marker" in r.stderr
+    assert "the volume did not carry the marker" in r.stderr
     assert "grep: no match" in r.stderr
 
 
-def test_workspace_cache_sessions_cleaned_up(api, fakebin):
+@pytest.mark.parametrize(("conflicts", "codes"), [(0, [202]), (1, [409, 202])])
+def test_workspace_cache_failure_cleans_up_presets_and_volume(api, fakebin, conflicts, codes):
     api.cache_carries = False
+    api.volume_delete_conflicts = conflicts
     r = _run(api, fakebin, "any-mcp: http://x - Connected")
     assert r.returncode != 0
     assert ("DELETE", "/api/v1/sessions/sid-cache-a") in api.methods()
     assert ("DELETE", "/api/v1/sessions/sid-cache-b") in api.methods()
     assert all(s["deleted"] for s in api.cache_sessions.values())
+    assert len(api.presets) == 2
+    assert api.preset_deleted == set(api.presets)
+    (vol,) = api.volumes.values()
+    assert vol["deleted"]
+    assert api.volume_delete_codes == codes
+    assert "cleanup failed" not in r.stderr
 
 
 def test_workspace_cache_first_session_failing_is_deleted(api, fakebin):
@@ -1570,6 +1636,9 @@ def test_workspace_cache_first_session_failing_is_deleted(api, fakebin):
     assert r.returncode != 0
     assert ("DELETE", "/api/v1/sessions/sid-cache-a") in api.methods()
     assert len(_cache_posts(api)) == 1
+    (vol,) = api.volumes.values()
+    assert vol["deleted"]
+    assert api.preset_deleted == set(api.presets)
 
 
 def _matrix_requests(api):
