@@ -41,7 +41,7 @@
 # the agents namespace carries its session label within KNS_CLEANUP_TIMEOUT_S (120).
 # Cross-session messaging: superleader smoke-msg-a-<ts> (session_messaging true) and plain smoke-msg-b-<ts> get Ready pods; from A's pod
 # (its own ORCH_AGENT_* env, never printed) GET /agent/v1/sessions lists B and the hive session, a send to B answers 202 with a message_id,
-# the message reaches sent and B's events carry a user_message framed <session-message from="<A slug>"; from B's pod the list shows A and
+# the message reaches sent and B's events carry a user_message framed <message-in channel="session" from="<A slug>"; from B's pod the list shows A and
 # not the hive session and a send to the hive session answers 403 project_forbidden: B lives in the project smoke-proj-<ts> (created through
 # POST /api/v1/projects, GET shows it with the session counted, archived by the trap), the hive session in default, and sessions of
 # different projects are peers only through a superleader (same-project sessions are peers). The trap deletes all three sessions.
@@ -992,7 +992,7 @@ while :; do
 done
 log "message ${msg_id} reached sent"
 
-frame_prefix="<session-message from=\"${A_SLUG}\""
+frame_prefix="<message-in channel=\"session\" from=\"${A_SLUG}\""
 deadline=$(($(date +%s) + SMOKE_TIMEOUT_S))
 while :; do
   b_events=$(curl -fsS --max-time 20 "${BASE}/api/v1/sessions/${B_ID}/events?types=user_message&limit=200") || b_events=""
