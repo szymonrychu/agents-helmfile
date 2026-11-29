@@ -21,9 +21,10 @@
 # created through the schedule API (port-forward to the api container, bypassing its SSO sidecar), /readyz answers, the cron preview lists
 # 3 fire times, run-now answers 202 and the run reaches in-progress with a session_id; the trap deletes that session through the orchestrator
 # API and the schedule through the schedule API. Extra env: SCHEDULE_RELEASE, SMOKE_SCHEDULE_API_LOCAL_PORT.
-# Workspace cache steps: GET /api/v1/meta reports cache.available; session A (cache key smoke-workspace-cache) writes a random marker
-# in its init script and is discarded (its save runs in the discard); session B with the same key must restore before its init and its
-# init greps the marker. The object workspace-cache/smoke-workspace-cache.tar.zst stays and is overwritten on each run.
+# Workspace cache steps: GET /api/v1/meta reports cache.available; a volume smoke-<ts>-vol (project default) is attached with
+# backup_restore to a preset; session A from that preset writes a random marker into the volume in its init script and is discarded (the
+# last release saves the volume); session B from the same preset must find the volume restored before its init and its init greps the
+# marker. The trap deletes sessions, preset and volume.
 # Matrix connector steps (agents-matrix-connector release, never sends a Matrix message nor calls the homeserver): the -api and -bot
 # deployments are Available; through a port-forward to the api container (bypassing its SSO sidecar) GET /matrix/api/v1/meta answers
 # user_id @hermes:szymonrichert.pl and sync.healthy true (proves the token, the homeserver path and the sync loop); a deny rule
@@ -86,7 +87,8 @@ SCHED_PF_PID=""
 SCHEDULE_ID=""
 SCHED_RUN_ID=""
 SCHED_SESSION_ID=""
-CACHE_KEY="smoke-workspace-cache"
+CACHE_PRESET_IDS=""
+CACHE_VOLUME_ID=""
 CACHE_SESSION_IDS=""
 OPTION_SESSION_IDS=""
 PROJECT_SLUG=""
@@ -146,6 +148,20 @@ cleanup() {
       echo "smoke: cleanup failed, API unreachable; delete cache session id ${cid} manually" >&2
     fi
   done
+  for pid in $CACHE_PRESET_IDS; do
+    if curl -fsS --max-time 20 -X DELETE -o /dev/null "${BASE}/api/v1/presets/${pid}"; then
+      log "deleted cache preset ${pid}"
+    else
+      echo "smoke: cleanup failed, API unreachable; delete cache preset id ${pid} manually" >&2
+    fi
+  done
+  if [ -n "$CACHE_VOLUME_ID" ]; then
+    if curl -fsS --max-time 20 -X DELETE -o /dev/null "${BASE}/api/v1/volumes/${CACHE_VOLUME_ID}"; then
+      log "deleted cache volume ${CACHE_VOLUME_ID}"
+    else
+      echo "smoke: cleanup failed, API unreachable; delete cache volume id ${CACHE_VOLUME_ID} manually" >&2
+    fi
+  fi
   if [ -n "$ENDPOINT_ID" ]; then
     if curl -fsS --max-time 20 -X DELETE -o /dev/null "${WH_API_BASE}/webhooks/api/v1/endpoints/${ENDPOINT_ID}"; then
       log "deleted webhook endpoint ${ENDPOINT_ID}"
@@ -703,11 +719,34 @@ cache_available=$(curl -fsS --max-time 20 "${BASE}/api/v1/meta" | jq -r '.cache.
 log "meta reports cache.available"
 RUN_ID=$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')
 
-# cache_create <suffix> <init script>: creates a 1-replica raw-spec session on the shared cache key; sets CACHE_NEW_ID.
+# The volume (attached with backup_restore, mounted read-write at /volumes/<name>) and the preset that attaches it.
+cache_vol_name="${SLUG}-vol"
+vol_resp=$(curl -fsS --max-time 20 -X POST -H 'Content-Type: application/json' \
+  -d "$(jq -n --arg name "$cache_vol_name" '{name: $name, projects: ["default"]}')" "${BASE}/api/v1/volumes") ||
+  fail "cache: create of volume ${cache_vol_name} failed"
+CACHE_VOLUME_ID=$(echo "$vol_resp" | jq -er '.id') || fail "cache: volume create response carries no id"
+log "created cache volume ${cache_vol_name} (${CACHE_VOLUME_ID})"
+deadline=$(($(date +%s) + SMOKE_TIMEOUT_S))
+while :; do
+  vstate=$(curl -fsS --max-time 20 "${BASE}/api/v1/volumes/${CACHE_VOLUME_ID}" | jq -r '.state // empty') || vstate=""
+  [ "$vstate" = "ready" ] && break
+  [ "$vstate" = "failed" ] && fail "cache: volume ${cache_vol_name} failed"
+  [ "$(date +%s)" -ge "$deadline" ] && fail "cache: volume ${cache_vol_name} not ready within ${SMOKE_TIMEOUT_S}s (state '${vstate}')"
+  sleep 3
+done
+cache_mount="/volumes/${cache_vol_name}"
+
+# cache_create <suffix> <init script>: creates a preset attaching the volume with backup_restore and the init script (init scripts are
+# not overridable per session), then a session from it; sets CACHE_NEW_ID.
 cache_create() {
-  local body resp
-  body=$(jq -n --arg slug "${SLUG}-cache-$1" --arg key "$CACHE_KEY" --arg script "$2" \
-    '{slug: $slug, spec: {replicas: 1, cache: {restore_key: $key, save_key: $key}, init_scripts: [$script]}}')
+  local body resp preset_id
+  body=$(jq -n --arg name "${SLUG}-cache-$1" --arg vol "$CACHE_VOLUME_ID" --arg script "$2" \
+    '{name: $name, spec: {replicas: 1, volumes: [{volume: $vol, mode: "rw", backup_restore: true}], init_scripts: [$script]}}')
+  resp=$(curl -fsS --max-time 20 -X POST -H 'Content-Type: application/json' -d "$body" "${BASE}/api/v1/presets") ||
+    fail "cache: create of preset ${SLUG}-cache-$1 failed"
+  preset_id=$(echo "$resp" | jq -er '.id') || fail "cache: preset create response carries no id"
+  CACHE_PRESET_IDS="$CACHE_PRESET_IDS $preset_id"
+  body=$(jq -n --arg slug "${SLUG}-cache-$1" --arg preset "$preset_id" '{slug: $slug, preset_id: $preset}')
   resp=$(curl -fsS --max-time 20 -X POST -H 'Content-Type: application/json' -d "$body" "${BASE}/api/v1/sessions") ||
     fail "cache: create of session ${SLUG}-cache-$1 failed"
   CACHE_NEW_ID=$(echo "$resp" | jq -er '.id') || fail "cache: create response carries no id"
@@ -715,36 +754,25 @@ cache_create() {
   log "created cache session ${SLUG}-cache-$1 (${CACHE_NEW_ID})"
 }
 
-# cache_wait <id> <restore states, space separated>: waits for the init to finish and the restore state to be one of the given
-# states. A failed init fails the smoke (B's with the marker message); a failed restore fails it with the reason.
+# cache_wait <id>: waits for the init to succeed. A failed init fails the smoke (B's with the marker message).
 cache_wait() {
-  local id=$1 want=$2 deadline view init_json rstate istate
+  local id=$1 deadline init_json istate
   deadline=$(($(date +%s) + SMOKE_TIMEOUT_S))
   while :; do
-    view=$(curl -fsS --max-time 20 "${BASE}/api/v1/sessions/${id}") || view=""
-    rstate=$(echo "$view" | jq -r '.status.cache.restore.state // empty' 2> /dev/null || true)
     init_json=$(curl -fsS --max-time 20 "${BASE}/api/v1/sessions/${id}/init-scripts") || init_json=""
     istate=$(echo "$init_json" | jq -r '.status.state // empty' 2> /dev/null || true)
-    if [ "$rstate" = "failed" ]; then
-      fail "cache: restore of ${id} failed: $(echo "$view" | jq -r '.status.cache.restore.reason // ""')"
-    fi
+    [ "$istate" = "succeeded" ] && return 0
     if [ "$istate" = "failed" ]; then
-      if [ "$want" = "restored" ]; then
-        fail "workspace cache did not carry the marker: restore '${rstate}', init log tail: $(echo "$init_json" | jq -r '.status.log_tail // ""')"
-      fi
-      fail "cache: init of ${id} failed: $(echo "$init_json" | jq -r '.status.log_tail // ""')"
-    fi
-    if [ "$istate" = "succeeded" ]; then
-      case " $want " in *" $rstate "*) return 0 ;; esac
+      fail "cache: init of ${id} failed (the volume did not carry the marker?): $(echo "$init_json" | jq -r '.status.log_tail // ""')"
     fi
     if [ "$(date +%s)" -ge "$deadline" ]; then
-      fail "cache: ${id} not ready within ${SMOKE_TIMEOUT_S}s (restore '${rstate}', init '${istate}', want restore '${want}')"
+      fail "cache: ${id} init not succeeded within ${SMOKE_TIMEOUT_S}s (init '${istate}')"
     fi
     sleep 3
   done
 }
 
-# cache_discard <id>: deletes the session and waits for 404 (its save ran in the discard).
+# cache_discard <id>: deletes the session and waits for 404.
 cache_discard() {
   local id=$1 deadline code
   curl -fsS --max-time 20 -X DELETE -o /dev/null "${BASE}/api/v1/sessions/${id}" || fail "cache: delete of ${id} failed"
@@ -761,16 +789,31 @@ cache_discard() {
   log "cache session ${id} discarded (404)"
 }
 
-cache_create a "printf '%s\\n' \"${RUN_ID}\" > cache-marker"
-cache_a=$CACHE_NEW_ID
-cache_wait "$cache_a" "restored miss"
-log "cache session A init wrote the marker; restore '$(curl -fsS --max-time 20 "${BASE}/api/v1/sessions/${cache_a}" | jq -r '.status.cache.restore.state')'"
-cache_discard "$cache_a"
+# cache_saved: waits until the volume is ready again with a saved version (the last release of A's claim saved it).
+cache_saved() {
+  local deadline view
+  deadline=$(($(date +%s) + SMOKE_TIMEOUT_S))
+  while :; do
+    view=$(curl -fsS --max-time 20 "${BASE}/api/v1/volumes/${CACHE_VOLUME_ID}") || view=""
+    [ "$(echo "$view" | jq -r '.state // empty' 2> /dev/null || true)" = "ready" ] &&
+      [ -n "$(echo "$view" | jq -r '.current_version // empty' 2> /dev/null || true)" ] && return 0
+    [ "$(date +%s)" -ge "$deadline" ] && fail "cache: volume ${cache_vol_name} has no saved version within ${SMOKE_TIMEOUT_S}s"
+    sleep 3
+  done
+}
 
-cache_create b "grep -qx \"${RUN_ID}\" cache-marker"
+cache_create a "printf '%s\\n' \"${RUN_ID}\" > ${cache_mount}/cache-marker"
+cache_a=$CACHE_NEW_ID
+cache_wait "$cache_a"
+log "cache session A init wrote the marker"
+cache_discard "$cache_a"
+cache_saved
+log "cache volume saved after A's release"
+
+cache_create b "grep -qx \"${RUN_ID}\" ${cache_mount}/cache-marker"
 cache_b=$CACHE_NEW_ID
-cache_wait "$cache_b" "restored"
-log "cache session B restored the workspace and found the marker"
+cache_wait "$cache_b"
+log "cache session B restored the volume and found the marker"
 cache_discard "$cache_b"
 
 # 11. Session options: full Kubernetes access and cross-session messaging. Sessions are raw specs; the trap deletes them.
