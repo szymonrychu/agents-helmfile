@@ -2,6 +2,7 @@
 
 Lessons that outlive a session. Newest first.
 
+- 2026-11-29: **cache sweep on (`cache.sweep.dryRun` true to false).** Szymon approved it (decision 1007 on T-772) after the bucket agents-workspace-cache filled its 100G quota and every volume save failed with 403; the sweep is the only thing that frees it. The live policy was also switched through PUT /api/v1/backups/cleanup/settings because the database row wins. Not applied here.
 - 2026-11-24: **delivery lanes pins (T-719): claude-code-wrapper 0.23.2 to 0.24.1, agents-orchestrator image 15.0.2 to 15.1.0, agents-web image 2.2.0 to 2.3.0.** Charts `0.1.0-main.<sha7>` of the tag commits: orchestrator 7e777e5 (v15.1.0), web 3854f4e (v2.3.0), `git ls-remote --tags`. Plugin ref `ORCH_ANY_MCP_PLUGINS_REF` untouched. Not applied here.
 
 - 2026-11-24: **claude-code-wrapper 0.23.1 to 0.23.2 (agentImage and ORCH_AGENT_IMAGES) and `ORCH_ANY_MCP_PLUGINS_REF` v0.64.0 to v0.65.0 pin (S-88, T-701).** Wrapper tag v0.23.2 = 20426b5 (also fixes the T-717 turn adoption race); plugins tag v0.65.0 = ffe2c62: TaskStop-killed subagents are cleared from leader_state and handoff refusals are actionable (pairs with the orchestrator 15.0.2 pin). Both move in one PR so live sessions roll once. Not applied here.
