@@ -156,11 +156,18 @@ cleanup() {
     fi
   done
   if [ -n "$CACHE_VOLUME_ID" ]; then
-    if curl -fsS --max-time 20 -X DELETE -o /dev/null "${BASE}/api/v1/volumes/${CACHE_VOLUME_ID}"; then
-      log "deleted cache volume ${CACHE_VOLUME_ID}"
-    else
-      echo "smoke: cleanup failed, API unreachable; delete cache volume id ${CACHE_VOLUME_ID} manually" >&2
-    fi
+    # The reconciler releases volume claims only after the session pods are gone, so retry on 409.
+    vol_deadline=$(($(date +%s) + SMOKE_TIMEOUT_S))
+    while :; do
+      vol_code=$(curl -sS --max-time 20 -X DELETE -o /dev/null -w '%{http_code}' "${BASE}/api/v1/volumes/${CACHE_VOLUME_ID}" 2> /dev/null) || vol_code="000"
+      case "$vol_code" in 202 | 404) break ;; esac
+      [ "$(date +%s)" -ge "$vol_deadline" ] && break
+      sleep 3
+    done
+    case "$vol_code" in
+      202 | 404) log "deleted cache volume ${CACHE_VOLUME_ID}" ;;
+      *) echo "smoke: cleanup failed, volume delete still returned HTTP ${vol_code} after ${SMOKE_TIMEOUT_S}s; delete cache volume id ${CACHE_VOLUME_ID} manually" >&2 ;;
+    esac
   fi
   if [ -n "$ENDPOINT_ID" ]; then
     if curl -fsS --max-time 20 -X DELETE -o /dev/null "${WH_API_BASE}/webhooks/api/v1/endpoints/${ENDPOINT_ID}"; then
