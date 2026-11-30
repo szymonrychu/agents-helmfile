@@ -216,7 +216,7 @@ releases:
     namespace: agents
     condition: webhook.enabled
     chart: oci://harbor.szymonrichert.pl/charts/agents-webhook
-    version: 0.1.0-main.7c08f67
+    version: 0.1.0-main.6479dbe
     timeout: 600
     needs:
       - agents/agents-webhook-db
@@ -230,7 +230,7 @@ releases:
     namespace: agents
     condition: schedule.enabled
     chart: oci://harbor.szymonrichert.pl/charts/agents-schedule
-    version: 0.1.0-main.52c5712
+    version: 0.1.0-main.bdc2db0
     timeout: 600
     needs:
       - agents/agents-schedule-db
@@ -357,7 +357,7 @@ releases:
   - name: agents-web
     namespace: agents
     chart: oci://harbor.szymonrichert.pl/charts/agents-web
-    version: 0.1.0-main.4fa4560
+    version: 0.1.0-main.455647d
     timeout: 600
     needs:
       - agents/agents-webhook
