@@ -2,6 +2,7 @@
 
 Lessons that outlive a session. Newest first.
 
+- 2026-11-30: **agents-web 2.4.1 to 5.2.2 pin (S-127).** Image `5.2.2` / chart `0.1.0-main.758fe3c` (tag v5.2.2 = 758fe3c; chart verified in Harbor via `helm show chart`). Chart templates unchanged between 391b3bf and 758fe3c; no values changes needed. Not applied here.
 - 2026-11-30: **agents-matrix-connector 2.0.3 to 2.0.4 pin (T-867).** Admin settings accept `agents_may_send_files`; omitted `preset_id`/`trigger` keep stored values (agents-matrix-connector #34). Chart pin unchanged (chart unchanged). Not applied here.
 - 2026-11-30: **S-101 final-review pins: agents-orchestrator 15.6.0 to 15.6.2, agents-web 2.4.0 to 2.4.1.** Charts `0.1.0-main.<sha7>` of the tag commits: orchestrator b1799a8, web 391b3bf. Orchestrator v15.6.2 adds the durable usage owner-notice outbox (migration 0068_usage_notices); web v2.4.1 fixes the usage close banner text. Not applied here.
 - 2026-11-30: **S-101 pins (T-792): agents-web 2.3.1 to 2.4.0, agents-schedule 0.10.2 to 0.11.0, agents-webhook 0.5.1 to 0.6.0.** Charts `0.1.0-main.<sha7>` of the tag commits (each the PR merge commit, `git ls-remote --tags`): web 455647d, schedule bdc2db0, webhook 6479dbe. Web 2.4.0 adds the weekly soft limit field, the soft line in the chart and the session usage chip. Schedule and webhook hold queued runs on a 409 usage_soft_quota from the orchestrator (agents-common v0.24.0). Not applied here.
