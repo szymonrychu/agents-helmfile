@@ -293,7 +293,7 @@ def test_every_pin_resolved(tree):
 
 
 def test_deployed_orchestrator_and_wrapper_pins_resolve(tree):
-    """With mocked GitHub state, the orchestrator 15.8.1 and wrapper 0.25.1 pins resolve via v tags and pass."""
+    """With mocked GitHub state, orchestrator 15.8.1 and wrapper 0.25.1 pins resolve and pass."""
     expected = expected_pins(tree)
     assert expected["agents-orchestrator:image.tag"] == ("agents-orchestrator", "15.8.1")
     assert expected["agents-orchestrator"] == ("agents-orchestrator", "0.1.0-main.79bb495")
