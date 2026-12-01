@@ -2,6 +2,7 @@
 
 Lessons that outlive a session. Newest first.
 
+- 2026-12-01: **S-183 pins: agents-orchestrator 15.8.2 to 15.9.0, `ORCH_ANY_MCP_PLUGINS_REF` v0.71.0 to v0.72.0, agents-web 5.10.0 to 5.11.0 (spec queue limits relay, autostart toggle).** Images `15.9.0` / `5.11.0`, charts `0.1.0-main.91b80e7` (tag v15.9.0) and `0.1.0-main.1222e7a` (tag v5.11.0), sha7 of the tag commits via `git ls-remote --tags`; Harbor chart existence not verified here (check-pins covers it). Plugins tag v0.72.0 = 8fafce9. Not applied here.
 - 2026-12-01: **S-140 orchestrator 15.8.0 to 15.8.2 pin (T-882, approval 1077; supersedes #248 15.8.1).** Image `15.8.2` / chart `0.1.0-main.ea2e958` (tag v15.8.2 = ea2e958, includes v15.8.1; chart via `helm show chart`). ORCH_ANY_MCP_PLUGINS_REF stays v0.70.0. Not applied here.
 - 2026-11-30: **agents-web 2.4.1 to 5.2.2 pin (S-127).** Image `5.2.2` / chart `0.1.0-main.758fe3c` (tag v5.2.2 = 758fe3c; chart verified in Harbor via `helm show chart`). Chart templates unchanged between 391b3bf and 758fe3c; no values changes needed. Not applied here.
 - 2026-11-30: **agents-matrix-connector 2.0.3 to 2.0.4 pin (T-867).** Admin settings accept `agents_may_send_files`; omitted `preset_id`/`trigger` keep stored values (agents-matrix-connector #34). Chart pin unchanged (chart unchanged). Not applied here.
