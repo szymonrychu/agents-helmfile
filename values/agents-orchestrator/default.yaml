@@ -9,3 +9,8 @@ ingress:
     # SSE streams stay open.
     nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
     nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+
+# Hosts whose links in chat messages count as chat links (S-181 questions gate; ORCH_CHAT_LINK_HOSTS).
+# Production only: the local environment has no chat (test_local_orchestrator_settings).
+env:
+  ORCH_CHAT_LINK_HOSTS: lab.szymonrichert.pl
