@@ -293,9 +293,9 @@ def test_every_pin_resolved(tree):
 
 
 def test_deployed_orchestrator_and_wrapper_pins_resolve(tree):
-    """The orchestrator 15.9.0 and wrapper 0.25.1 pins resolve through their v tags and pass."""
+    """With mocked GitHub state, the orchestrator 15.8.1 and wrapper 0.25.1 pins resolve via v tags and pass."""
     expected = expected_pins(tree)
-    assert expected["agents-orchestrator:image.tag"] == ("agents-orchestrator", "15.9.0")
+    assert expected["agents-orchestrator:image.tag"] == ("agents-orchestrator", "15.8.1")
     assert expected["agents-orchestrator"] == ("agents-orchestrator", "0.1.0-main.79bb495")
     wrapper = [label for label, (repo, _) in expected.items() if repo == "claude-code-wrapper"]
     assert len(wrapper) == 2
@@ -304,7 +304,7 @@ def test_deployed_orchestrator_and_wrapper_pins_resolve(tree):
     assert proc.returncode == 0, proc.stdout + proc.stderr
     paths = {next(a for a in call if a.startswith("repos/")).split("?")[0] for call in calls}
     assert "repos/szymonrychu/claude-code-wrapper/commits/v0.25.1" in paths
-    assert "repos/szymonrychu/agents-orchestrator/commits/v15.9.0" in paths
+    assert "repos/szymonrychu/agents-orchestrator/commits/v15.8.1" in paths
     assert "repos/szymonrychu/agents-orchestrator/commits/79bb495" in paths
 
 
