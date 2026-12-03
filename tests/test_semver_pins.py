@@ -44,6 +44,7 @@ RELEASES = (
     "agents-vault-db",
     "agents-mindmap-db",
     "agents-history-db",
+    "agents-openwebui-db",
     "agents-webhook",
     "agents-schedule",
     "agents-usage",
@@ -55,6 +56,7 @@ RELEASES = (
     "agents-matrix-connector",
     "agents-web",
     "agents-embeddings",
+    "open-webui",
 )
 # Releases whose image is not a harbor containers build and so is outside the X.Y.Z rule above:
 # pinned instead by exact upstream tag plus sha256 digest (test_non_harbor_exceptions_pinned).
@@ -117,3 +119,10 @@ def test_non_harbor_exceptions_pinned(release, repo, layered_values):
     assert match, f"{release}: image must be <repo>:<tag>@sha256:<digest>"
     assert match["repo"] == repo
     assert not _image_refs(layered_values(release)), "a harbor image would belong in COMPONENTS"
+
+
+def test_open_webui_image_is_a_semver_tag(layered_values):
+    """The upstream image comes through the Harbor ghcr proxy, so only the tag shape is guarded."""
+    image = layered_values("open-webui")["image"]
+    assert image["repository"] == "harbor.szymonrichert.pl/proxy-ghcr/open-webui/open-webui"
+    assert SEMVER.match(str(image["tag"])), f"open-webui image tag must be X.Y.Z, got {image['tag']!r}"

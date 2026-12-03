@@ -1,0 +1,119 @@
+# Open WebUI for S-214 (session chat) on its own host. Chart open-webui/open-webui 18.5.0 (app 0.13.5).
+# The live ns ai instance (ollama-webui, :main, sqlite, auth off) is not reused.
+image:
+  # Harbor proxy of ghcr.io; release tag X.Y.Z, never main or a sha.
+  repository: harbor.szymonrichert.pl/proxy-ghcr/open-webui/open-webui
+  tag: "0.13.5"
+
+imagePullSecrets:
+  - name: regcred
+
+# One replica: RWO data volume, in-process Socket.IO (no redis), Apps socket lives per worker.
+replicaCount: 1
+# The chart picks a StatefulSet when persistence is on, which rejects the Recreate strategy.
+workload:
+  kind: Deployment
+strategy:
+  type: Recreate
+
+ollama:
+  enabled: false
+pipelines:
+  enabled: false
+# Socket.IO websocket transport stays on (live channels in the browser) with the in-memory
+# manager and no Redis: that is only valid with the single replica above.
+websocket:
+  enabled: true
+  manager: ""
+  redis:
+    enabled: false
+tika:
+  enabled: false
+# No model backend: the chat channels and Apps do not need one.
+enableOpenaiApi: false
+
+persistence:
+  enabled: true
+  size: 5Gi
+  storageClass: rook-ceph
+  accessModes:
+    - ReadWriteOnce
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 768Mi
+  limits:
+    memory: 2Gi
+
+# Auth: Keycloak users only, through the oauth2-proxy admission sidecar (same webhook as agents-web).
+# The sidecar gets its Keycloak client, redirect URL (https://chat.szymonrichert.pl/oauth2/callback)
+# and cookie domain from the Secret agents-openwebui-proxy, made by the infrastructure repo's
+# terraform/keycloak (not in this repo). It forwards X-Forwarded-Email and
+# X-Forwarded-Preferred-Username, which Open WebUI trusts below.
+podAnnotations:
+  oauth2-proxy-admission/enable: "true"
+  oauth2-proxy-admission/redeem-url: "http://keycloak.authentication.svc.cluster.local/realms/master/protocol/openid-connect/token"
+  oauth2-proxy-admission/secret-name: agents-openwebui-proxy
+  oauth2-proxy-admission/secret-namespace: agents
+  # Browser API and Socket.IO calls answer 401 instead of a login redirect.
+  oauth2-proxy-admission/api-routes: "^/(api|ws|socket\\.io)(/|$)"
+
+sso:
+  enabled: true
+  trustedHeader:
+    enabled: true
+    emailHeader: X-Forwarded-Email
+    nameHeader: X-Forwarded-Preferred-Username
+
+# Probes run inside the container: Open WebUI listens on loopback only (HOST below), so the
+# kubelet cannot reach it over the pod IP.
+livenessProbe:
+  exec:
+    command: ["curl", "-sf", "http://127.0.0.1:8080/health"]
+  periodSeconds: 20
+  failureThreshold: 6
+readinessProbe:
+  exec:
+    command: ["curl", "-sf", "http://127.0.0.1:8080/health/db"]
+  periodSeconds: 10
+  failureThreshold: 3
+startupProbe:
+  exec:
+    command: ["curl", "-sf", "http://127.0.0.1:8080/health"]
+  periodSeconds: 10
+  failureThreshold: 60
+
+extraEnvVars:
+  # Loopback only: the sidecar (same pod network namespace, upstream http://127.0.0.1:8080) is the
+  # only way in, so no client or in-cluster pod can send its own X-Forwarded-Email. The sidecar
+  # also overwrites those headers on every authenticated request.
+  - name: HOST
+    value: "127.0.0.1"
+  - name: DATABASE_URL
+    valueFrom:
+      secretKeyRef:
+        name: agents-openwebui-db-cluster-app
+        key: uri
+  - name: WEBUI_SECRET_KEY
+    valueFrom:
+      secretKeyRef:
+        name: open-webui-secret-key
+        key: key
+  - name: ENABLE_CHANNELS
+    value: "true"
+  - name: ENABLE_APPS
+    value: "true"
+  # Keycloak users are admitted by the sidecar's allowed group; a new user needs no admin approval.
+  - name: DEFAULT_USER_ROLE
+    value: "user"
+  - name: ENABLE_PERSISTENT_CONFIG
+    value: "false"
+  - name: WEBUI_NAME
+    value: "Agents chat"
+
+# Isolation, like the other agents-* pods that run no agent code.
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop: ["ALL"]
