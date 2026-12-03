@@ -254,9 +254,10 @@ log "Service ${AGENTS_SVC} on 8001, not an ingress backend"
 # Path routing of the public host (when any Ingress exists): / to the UI, /api to the orchestrator.
 if [ -n "$(echo "$routes" | tr -d '[:space:]')" ]; then
   route_host=lab.szymonrichert.pl
-  echo "$routes" | grep -Fxq "${route_host} / ${WEB_RELEASE}" ||
+  # Here-strings, not `echo | grep -q`: under pipefail grep exiting early SIGPIPEs echo (flaky 141).
+  grep -Fxq "${route_host} / ${WEB_RELEASE}" <<< "$routes" ||
     fail "Ingress host ${route_host} does not route / to Service ${WEB_RELEASE}"
-  echo "$routes" | grep -Fxq "${route_host} /api ${RELEASE}" ||
+  grep -Fxq "${route_host} /api ${RELEASE}" <<< "$routes" ||
     fail "Ingress host ${route_host} does not route /api to Service ${RELEASE}"
   log "Ingress ${route_host}: / to ${WEB_RELEASE}, /api to ${RELEASE}"
 fi
@@ -532,7 +533,7 @@ hdrs=$(curl -sS --max-time 20 -D - -o /dev/null -X POST -H 'Content-Type: applic
   fail "webhook: public ${PUBLIC_URL}/webhook/smoke-unknown not reachable"
 pub_status=$(echo "$hdrs" | awk 'NR==1 {print $2}')
 [ "$pub_status" = "401" ] || fail "webhook: public POST /webhook/smoke-unknown answered '${pub_status}', expected 401 (an SSO redirect?)"
-echo "$hdrs" | tr -d '\r' | grep -iqx 'www-authenticate: Basic realm="agents-webhook"' ||
+grep -iqx 'www-authenticate: Basic realm="agents-webhook"' <<< "${hdrs//$'\r'/}" ||
   fail "webhook: public 401 lacks WWW-Authenticate: Basic realm=\"agents-webhook\""
 log "public ${PUBLIC_URL}/webhook/smoke-unknown: 401 with WWW-Authenticate: Basic realm=\"agents-webhook\""
 
