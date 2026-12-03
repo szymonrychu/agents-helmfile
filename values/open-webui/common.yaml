@@ -111,6 +111,79 @@ extraEnvVars:
     value: "false"
   - name: WEBUI_NAME
     value: "Agents chat"
+  # S-214 connector: per-user sk- API keys for the REST API (off by default in 0.13.5).
+  - name: ENABLE_API_KEYS
+    value: "true"
+  # Apps (ENABLE_APPS) refuse plain-HTTP and private-address endpoints unless the origin is listed
+  # (utils/apps.py, comma separated scheme://host:port, exact match after normalisation).
+  - name: APP_ALLOWED_PRIVATE_ORIGINS
+    value: "http://agents-openwebui-connector.agents.svc.cluster.local:8080"
+
+# In-cluster REST path for the connector (port 8081, Service open-webui-api). Open WebUI itself
+# stays on loopback; this native sidecar (init container with restartPolicy Always) forwards only
+# /api/ requests that carry "Authorization: Bearer sk-..." and always blanks the trusted headers
+# and cookies, so an in-cluster caller can only authenticate with an API key, never by header.
+extraInitContainers:
+  - name: api-gate
+    image: harbor.szymonrichert.pl/proxy-dockerhub/nginxinc/nginx-unprivileged:1.27.5
+    restartPolicy: Always
+    ports:
+      - name: api
+        containerPort: 8081
+    volumeMounts:
+      - name: api-gate-conf
+        mountPath: /etc/nginx/conf.d/default.conf
+        subPath: default.conf
+        readOnly: true
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 128Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: ["ALL"]
+volumes:
+  - name: api-gate-conf
+    configMap:
+      name: open-webui-api-gate
+extraResources:
+  - apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: open-webui-api-gate
+      namespace: agents
+    data:
+      default.conf: |
+        server {
+          listen 8081;
+          location /api/ {
+            if ($http_authorization !~* "^Bearer sk-") { return 401; }
+            proxy_set_header X-Forwarded-Email "";
+            proxy_set_header X-Forwarded-Preferred-Username "";
+            proxy_set_header Cookie "";
+            proxy_http_version 1.1;
+            proxy_read_timeout 300s;
+            proxy_pass http://127.0.0.1:8080;
+          }
+          location / { return 404; }
+        }
+  - apiVersion: v1
+    kind: Service
+    metadata:
+      name: open-webui-api
+      namespace: agents
+    spec:
+      type: ClusterIP
+      selector:
+        app.kubernetes.io/name: open-webui
+        app.kubernetes.io/instance: open-webui
+      ports:
+        - name: api
+          port: 8081
+          targetPort: api
 
 # Isolation, like the other agents-* pods that run no agent code.
 containerSecurityContext:
