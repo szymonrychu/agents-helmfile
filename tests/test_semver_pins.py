@@ -28,6 +28,7 @@ COMPONENTS = (
     "agents-app-connector",
     "agents-vault",
     "agents-mindmap",
+    "agents-openwebui-connector",
 )
 # Every installed release of helmfile.yaml.gotmpl; test_every_installed_release_is_guarded keeps
 # this list equal to what `helmfile build` renders.
@@ -45,6 +46,7 @@ RELEASES = (
     "agents-mindmap-db",
     "agents-history-db",
     "agents-openwebui-db",
+    "agents-openwebui-connector-db",
     "agents-webhook",
     "agents-schedule",
     "agents-usage",
@@ -57,6 +59,7 @@ RELEASES = (
     "agents-web",
     "agents-embeddings",
     "open-webui",
+    "agents-openwebui-connector",
 )
 # Releases whose image is not a harbor containers build and so is outside the X.Y.Z rule above:
 # pinned instead by exact upstream tag plus sha256 digest (test_non_harbor_exceptions_pinned).
@@ -137,7 +140,7 @@ def test_open_webui_connector_env_and_api_gate(layered_values):
     assert env["ENABLE_API_KEYS"] == "true"
     assert (
         env["APP_ALLOWED_PRIVATE_ORIGINS"]
-        == "http://agents-openwebui-connector.agents.svc.cluster.local:8080"
+        == "http://agents-openwebui-connector-app.agents.svc.cluster.local:8004"
     )
     assert env["HOST"] == "127.0.0.1"
     conf = next(r for r in values["extraResources"] if r["kind"] == "ConfigMap")["data"][

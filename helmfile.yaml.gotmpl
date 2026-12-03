@@ -91,7 +91,16 @@ releases:
       purpose: agents
       application: agents-orchestrator
     <<: *default
-    # Overrides the default anchor's list: the service, usage and chat token files come after default.
+    # Overrides the default anchor's lists: the service, usage and chat token files come after default,
+    # and the Open WebUI relay values (a gotmpl, empty unless openWebui.enabled) come last.
+    values:
+    - values/common.yaml
+    - values/{{`{{ .Release.Name }}`}}/common.yaml
+    - values/{{`{{ .Release.Name }}`}}/{{`{{ .Environment.Name }}`}}.yaml
+    #{{ if eq .Environment.Name "local" }}
+    - '{{ requiredEnv "AGENTS_LOCAL_STATE_DIR" }}/values/{{`{{ .Release.Name }}`}}.yaml'
+    #{{ end }}
+    - values/{{`{{ .Release.Name }}`}}/openwebui.yaml.gotmpl
     #{{ if ne .Environment.Name "local" }}
     secrets:
     - values/agents-orchestrator/default.secrets.yaml
@@ -108,6 +117,7 @@ releases:
     - values/agents-orchestrator/service-token-agents-app-connector.secrets.yaml
     - values/agents-orchestrator/service-token-agents-mindmap.secrets.yaml
     - values/agents-orchestrator/service-token-agents-vault.secrets.yaml
+    - values/agents-orchestrator/service-token-agents-openwebui-connector.secrets.yaml
     - values/agents-orchestrator/vault-token.secrets.yaml
     #{{ end }}
 
@@ -362,6 +372,37 @@ releases:
       application: open-webui
     <<: *default
 
+  - name: agents-openwebui-connector-db
+    namespace: agents
+    condition: openWebui.enabled
+    chart: cnpg/cluster
+    version: 0.9.0
+    force: false
+    timeout: 600
+    labels:
+      purpose: agents
+      application: agents-openwebui-connector
+    <<: *default
+
+  # S-214 session chat connector. TODO(S-214): version and image tag 0.1.0 are placeholders; the pin
+  # must name the first released semver tag of agents-openwebui-connector (chart and image) before
+  # this release is applied. Needs the open-webui release (Open WebUI dials the app listener and the
+  # connector registers the App at startup) and the orchestrator (raw relay Secret applied by it).
+  - name: agents-openwebui-connector
+    namespace: agents
+    condition: openWebui.enabled
+    chart: oci://harbor.szymonrichert.pl/charts/agents-openwebui-connector
+    version: 0.1.0
+    timeout: 600
+    needs:
+      - agents/agents-openwebui-connector-db
+      - agents/agents-orchestrator
+      - agents/open-webui
+    labels:
+      purpose: agents
+      application: agents-openwebui-connector
+    <<: *default
+
   - name: agents-matrix-connector
     namespace: agents
     condition: matrixConnector.enabled
@@ -395,6 +436,15 @@ releases:
       purpose: agents
       application: agents-web
     <<: *default
+    # Overrides the default anchor's list: the Open WebUI backend gotmpl (empty unless openWebui.enabled) comes last.
+    values:
+    - values/common.yaml
+    - values/{{`{{ .Release.Name }}`}}/common.yaml
+    - values/{{`{{ .Release.Name }}`}}/{{`{{ .Environment.Name }}`}}.yaml
+    #{{ if eq .Environment.Name "local" }}
+    - '{{ requiredEnv "AGENTS_LOCAL_STATE_DIR" }}/values/{{`{{ .Release.Name }}`}}.yaml'
+    #{{ end }}
+    - values/{{`{{ .Release.Name }}`}}/openwebui.yaml.gotmpl
 
   # Local chart (no upstream chart fits): TEI embedding server for agents-mindmap, no database.
   - name: agents-embeddings

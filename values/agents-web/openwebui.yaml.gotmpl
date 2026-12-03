@@ -1,0 +1,7 @@
+# The Open WebUI chat backend, appended to the backends of common.yaml only when openWebui.enabled
+# (a list in a values layer replaces the whole list, so the base list is read and extended here).
+{{- if .Values.openWebui.enabled }}
+{{- $base := readFile "common.yaml" | fromYaml }}
+backends:
+{{- toYaml (append $base.backends (dict "id" "openwebui" "label" "Chat" "basePath" "/openwebui/api")) | nindent 2 }}
+{{- end }}
