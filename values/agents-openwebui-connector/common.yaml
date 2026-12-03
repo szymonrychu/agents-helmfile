@@ -1,0 +1,100 @@
+image:
+  repository: harbor.szymonrichert.pl/containers/agents-openwebui-connector
+  # Release tag X.Y.Z, never a sha7: Harbor retention prunes sha7 tags.
+  tag: "0.1.0"
+
+imagePullSecrets:
+  - name: regcred
+
+# Connection URI from the CNPG app Secret made by the agents-openwebui-connector-db release.
+postgres:
+  existingSecret: agents-openwebui-connector-db-cluster-app
+  existingSecretKey: uri
+
+# The chart renders no Secret: every token below is an existing Secret.
+# Toward the orchestrator service port (8002 takes bearer service tokens). Raw SOPS Secret in
+# values/agents-openwebui-connector/raw/; the orchestrator holds its sha256
+# (service-token-agents-openwebui-connector.secrets.yaml).
+orchestrator:
+  url: http://agents-orchestrator-services:8002
+  existingSecret: agents-openwebui-connector-orchestrator-token
+  existingSecretKey: token
+
+# The bearer the service listener verifies: the orchestrator's Open WebUI relay sends it. ONE raw
+# SOPS Secret (values/agents-orchestrator/raw/, applied with the orchestrator release) read by both
+# sides: ORCH_OPENWEBUI_TOKEN there, OWUI_RELAY_TOKEN here.
+relayExistingSecret: agents-openwebui-connector-relay-token
+relayExistingSecretKey: token
+
+# Open WebUI: REST through the in-cluster api-gate of the open-webui release (Service
+# open-webui-api, only requests with a Bearer sk- key); users open the public chat host.
+# existingSecret agents-openwebui-connector-webui is MANUAL (not in git, the keys come from Open
+# WebUI itself): keys bot-token (sk- key of the bot service user) and admin-token (admin sk- key,
+# used at startup for the idempotent App registration). See README, "Open WebUI connector".
+webui:
+  url: http://open-webui-api:8081
+  publicUrl: https://chat.szymonrichert.pl
+  existingSecret: agents-openwebui-connector-webui
+  botTokenKey: bot-token
+  adminTokenKey: admin-token
+
+# The App identity: raw SOPS Secret (random api key, Ed25519 private key PEM). url is what Open
+# WebUI dials; its origin is in APP_ALLOWED_PRIVATE_ORIGINS of values/open-webui/common.yaml.
+app:
+  url: http://agents-openwebui-connector-app.agents.svc.cluster.local:8004
+  existingSecret: agents-openwebui-connector-app
+  apiKeyKey: api-key
+  signingKeyKey: signing-key
+
+# Artifact bundles on their own host (capability URLs, no SSO).
+artifacts:
+  baseUrl: https://artifacts.szymonrichert.pl
+  sharedHosts:
+    - lab.szymonrichert.pl
+    - chat.szymonrichert.pl
+
+# Only the oauth2-proxy sidecar (podAnnotations below, in front of the first port, the web
+# listener) reaches the web api, over 127.0.0.1. Widening this bypasses SSO.
+allowedCidrs:
+  - 127.0.0.1/32
+
+# SSO on the pod: the sidecar fronts the web listener only; the service, app and artifacts
+# listeners keep their own bearer or capability gates. api-routes: the lab value plus openwebui (only
+# this pod's sidecar serves /openwebui/api, so the other releases keep their value).
+podAnnotations:
+  oauth2-proxy-admission/enable: "true"
+  oauth2-proxy-admission/redeem-url: "http://keycloak.authentication.svc.cluster.local/realms/master/protocol/openid-connect/token"
+  oauth2-proxy-admission/secret-name: agents-orchestrator-proxy
+  oauth2-proxy-admission/secret-namespace: agents
+  oauth2-proxy-admission/api-routes: "^/(api|history|schedules|taskboard|usage|vault|mindmap|matrix/api|webhooks/api|app/admin|openwebui)(/|$)"
+
+# /openwebui on the lab host shares its certificate with agents-orchestrator
+# (agents-orchestrator-tls, owned by that release's cert-manager annotation).
+ingress:
+  enabled: true
+  className: nginx
+  hosts:
+    - host: lab.szymonrichert.pl
+      paths:
+        - path: /openwebui
+          pathType: Prefix
+  tls:
+    - secretName: agents-orchestrator-tls
+      hosts:
+        - lab.szymonrichert.pl
+
+# Artifacts host: its own Certificate (cert-manager), no SSO: the token in the URL is the access
+# control. Same node-IP denylist as the other public hosts.
+artifactsIngress:
+  enabled: true
+  className: nginx
+  host: artifacts.szymonrichert.pl
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    kubernetes.io/tls-acme: "true"
+    nginx.ingress.kubernetes.io/denylist-source-range: "192.168.1.26/32,192.168.1.27/32,192.168.1.28/32,192.168.1.29/32,192.168.1.65/32"
+    nginx.ingress.kubernetes.io/proxy-body-size: 25m
+  tls:
+    - secretName: agents-openwebui-connector-artifacts-tls
+      hosts:
+        - artifacts.szymonrichert.pl

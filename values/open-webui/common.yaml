@@ -123,7 +123,7 @@ extraEnvVars:
   # Apps (ENABLE_APPS) refuse plain-HTTP and private-address endpoints unless the origin is listed
   # (utils/apps.py, comma separated scheme://host:port, exact match after normalisation).
   - name: APP_ALLOWED_PRIVATE_ORIGINS
-    value: "http://agents-openwebui-connector.agents.svc.cluster.local:8080"
+    value: "http://agents-openwebui-connector-app.agents.svc.cluster.local:8004"
 
 # In-cluster REST path for the connector (port 8081, Service open-webui-api). Open WebUI itself
 # stays on loopback; this native sidecar (init container with restartPolicy Always) forwards only

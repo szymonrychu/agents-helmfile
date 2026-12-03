@@ -1,0 +1,13 @@
+# Open WebUI session chat relay (always listed by helmfile.yaml.gotmpl, rendered only when
+# openWebui.enabled):
+# the agents-openwebui-connector service listener (Service agents-openwebui-connector-service,
+# port 8002). ORCH_OPENWEBUI_TOKEN comes from the raw SOPS Secret
+# values/agents-orchestrator/raw/relay-token.agents-orchestrator.pre.secrets.yaml, the same Secret
+# the connector reads as OWUI_RELAY_TOKEN (one value, no copy).
+# Needs an agents-orchestrator chart with the openwebui values (orchestrator PR 216).
+{{- if .Values.openWebui.enabled }}
+openwebui:
+  url: http://agents-openwebui-connector-service:8002
+  existingSecret: agents-openwebui-connector-relay-token
+  existingSecretKey: token
+{{- end }}
