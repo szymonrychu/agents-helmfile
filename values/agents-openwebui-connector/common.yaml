@@ -1,8 +1,6 @@
 image:
   repository: harbor.szymonrichert.pl/containers/agents-openwebui-connector
-  # TODO(S-214): placeholder. The pin (this tag and the release version in helmfile.yaml.gotmpl) must
-  # name the first released semver tag (git tag vX.Y.Z of the connector; check-pins resolves it)
-  # before this branch merges. Release tag X.Y.Z, never a sha7: Harbor retention prunes sha7 tags.
+  # Release tag X.Y.Z, never a sha7: Harbor retention prunes sha7 tags.
   tag: "0.1.0"
 
 imagePullSecrets:

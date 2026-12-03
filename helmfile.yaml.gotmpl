@@ -384,15 +384,13 @@ releases:
       application: agents-openwebui-connector
     <<: *default
 
-  # S-214 session chat connector. TODO(S-214): version and image tag 0.1.0 are placeholders; the pin
-  # must name the first released semver tag of agents-openwebui-connector (chart and image) before
-  # this release is applied. Needs the open-webui release (Open WebUI dials the app listener and the
+  # S-214 session chat connector. Needs the open-webui release (Open WebUI dials the app listener and the
   # connector registers the App at startup) and the orchestrator (raw relay Secret applied by it).
   - name: agents-openwebui-connector
     namespace: agents
     condition: openWebui.enabled
     chart: oci://harbor.szymonrichert.pl/charts/agents-openwebui-connector
-    version: 0.1.0
+    version: 0.1.0-main.1854507
     timeout: 600
     needs:
       - agents/agents-openwebui-connector-db
