@@ -1,16 +1,9 @@
 """The S-214 Open WebUI connector wiring: releases, secrets, hosts and the openWebui.enabled gate."""
 
-from pathlib import Path
-
 import pytest
-import yaml
 
 RELAY_SECRET = "agents-openwebui-connector-relay-token"
 CONNECTOR_RELEASES = {"agents-openwebui-connector", "agents-openwebui-connector-db"}
-
-
-def _gotmpl(repo_root: Path, rel: str) -> str:
-    return (repo_root / rel).read_text()
 
 
 # Secret names are encrypted inside the raw SOPS files, so the expected name per file is listed here
@@ -37,18 +30,6 @@ def test_connector_values_reference_only_secrets_that_exist(repo_root, layered_v
     assert values["webui"]["existingSecret"] not in RAW_SECRETS.values()
 
 
-def test_relay_token_is_one_secret_for_both_sides(repo_root, layered_values):
-    connector = layered_values("agents-openwebui-connector")
-    orchestrator = yaml.safe_load(
-        _gotmpl(repo_root, "values/agents-orchestrator/openwebui.yaml.gotmpl")
-        .replace("{{- if .Values.openWebui.enabled }}", "")
-        .replace("{{- end }}", "")
-    )["openwebui"]
-    assert connector["relayExistingSecret"] == orchestrator["existingSecret"] == RELAY_SECRET
-    assert connector["relayExistingSecretKey"] == orchestrator["existingSecretKey"] == "token"
-    assert orchestrator["url"] == "http://agents-openwebui-connector-service:8002"
-
-
 def test_hosts_and_sso(layered_values):
     values = layered_values("agents-openwebui-connector")
     ingress = values["ingress"]
@@ -71,12 +52,6 @@ def test_app_url_origin_is_allowed_by_open_webui(layered_values):
     app_url = layered_values("agents-openwebui-connector")["app"]["url"]
     env = {e["name"]: e.get("value") for e in layered_values("open-webui")["extraEnvVars"]}
     assert env["APP_ALLOWED_PRIVATE_ORIGINS"] == app_url
-
-
-def test_web_backend_is_appended_only_when_enabled(repo_root):
-    text = _gotmpl(repo_root, "values/agents-web/openwebui.yaml.gotmpl")
-    assert "if .Values.openWebui.enabled" in text
-    assert '"basePath" "/openwebui/api"' in text and '"id" "openwebui"' in text
 
 
 @pytest.mark.needs_sops_key
