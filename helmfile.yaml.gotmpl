@@ -83,7 +83,7 @@ releases:
   - name: agents-orchestrator
     namespace: agents
     chart: oci://harbor.szymonrichert.pl/charts/agents-orchestrator
-    version: 0.1.0-main.2d32f94
+    version: 0.1.0-main.108318f
     timeout: 600
     needs:
       - agents/agents-orchestrator-db
@@ -91,8 +91,7 @@ releases:
       purpose: agents
       application: agents-orchestrator
     <<: *default
-    # Overrides the default anchor's lists: the service, usage and chat token files come after default,
-    # and the Open WebUI relay values (a gotmpl, empty unless openWebui.enabled) come last.
+    # Overrides the default anchor's lists: the service, usage and chat token files come after default.
     values:
     - values/common.yaml
     - values/{{`{{ .Release.Name }}`}}/common.yaml
@@ -100,7 +99,6 @@ releases:
     #{{ if eq .Environment.Name "local" }}
     - '{{ requiredEnv "AGENTS_LOCAL_STATE_DIR" }}/values/{{`{{ .Release.Name }}`}}.yaml'
     #{{ end }}
-    - values/{{`{{ .Release.Name }}`}}/openwebui.yaml.gotmpl
     #{{ if ne .Environment.Name "local" }}
     secrets:
     - values/agents-orchestrator/default.secrets.yaml
@@ -425,7 +423,7 @@ releases:
   - name: agents-web
     namespace: agents
     chart: oci://harbor.szymonrichert.pl/charts/agents-web
-    version: 0.1.0-main.a65a6ef
+    version: 0.1.0-main.b1b3741
     timeout: 600
     needs:
       - agents/agents-webhook
@@ -434,15 +432,6 @@ releases:
       purpose: agents
       application: agents-web
     <<: *default
-    # Overrides the default anchor's list: the Open WebUI backend gotmpl (empty unless openWebui.enabled) comes last.
-    values:
-    - values/common.yaml
-    - values/{{`{{ .Release.Name }}`}}/common.yaml
-    - values/{{`{{ .Release.Name }}`}}/{{`{{ .Environment.Name }}`}}.yaml
-    #{{ if eq .Environment.Name "local" }}
-    - '{{ requiredEnv "AGENTS_LOCAL_STATE_DIR" }}/values/{{`{{ .Release.Name }}`}}.yaml'
-    #{{ end }}
-    - values/{{`{{ .Release.Name }}`}}/openwebui.yaml.gotmpl
 
   # Local chart (no upstream chart fits): TEI embedding server for agents-mindmap, no database.
   - name: agents-embeddings
