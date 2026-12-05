@@ -8,8 +8,6 @@ bases:
 repositories:
   - name: cnpg
     url: https://cloudnative-pg.github.io/charts
-  - name: open-webui
-    url: https://helm.openwebui.com
 
 helmDefaults:
   wait: true
@@ -343,33 +341,6 @@ releases:
       application: agents-mindmap
     <<: *default
 
-  - name: agents-openwebui-db
-    namespace: agents
-    condition: openWebui.enabled
-    chart: cnpg/cluster
-    version: 0.9.0
-    force: false
-    timeout: 600
-    labels:
-      purpose: agents
-      application: open-webui
-    <<: *default
-
-  # Upstream chart (S-214 session chat): Open WebUI 0.13.5 on chat.szymonrichert.pl behind the
-  # oauth2-proxy admission sidecar. WEBUI_SECRET_KEY is a raw SOPS Secret (values/open-webui/raw).
-  - name: open-webui
-    namespace: agents
-    condition: openWebui.enabled
-    chart: open-webui/open-webui
-    version: 18.5.0
-    timeout: 900
-    needs:
-      - agents/agents-openwebui-db
-    labels:
-      purpose: agents
-      application: open-webui
-    <<: *default
-
   - name: agents-openwebui-connector-db
     namespace: agents
     condition: openWebui.enabled
@@ -382,8 +353,7 @@ releases:
       application: agents-openwebui-connector
     <<: *default
 
-  # S-214 session chat connector. Needs the open-webui release (Open WebUI dials the app listener and the
-  # connector registers the App at startup) and the orchestrator (raw relay Secret applied by it).
+  # S-214 session chat connector. Needs the orchestrator (raw relay Secret applied by it).
   - name: agents-openwebui-connector
     namespace: agents
     condition: openWebui.enabled
@@ -393,7 +363,6 @@ releases:
     needs:
       - agents/agents-openwebui-connector-db
       - agents/agents-orchestrator
-      - agents/open-webui
     labels:
       purpose: agents
       application: agents-openwebui-connector

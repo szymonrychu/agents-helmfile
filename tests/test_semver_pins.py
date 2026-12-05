@@ -45,7 +45,6 @@ RELEASES = (
     "agents-vault-db",
     "agents-mindmap-db",
     "agents-history-db",
-    "agents-openwebui-db",
     "agents-openwebui-connector-db",
     "agents-webhook",
     "agents-schedule",
@@ -58,7 +57,6 @@ RELEASES = (
     "agents-matrix-connector",
     "agents-web",
     "agents-embeddings",
-    "open-webui",
     "agents-openwebui-connector",
 )
 # Releases whose image is not a harbor containers build and so is outside the X.Y.Z rule above:
@@ -122,32 +120,3 @@ def test_non_harbor_exceptions_pinned(release, repo, layered_values):
     assert match, f"{release}: image must be <repo>:<tag>@sha256:<digest>"
     assert match["repo"] == repo
     assert not _image_refs(layered_values(release)), "a harbor image would belong in COMPONENTS"
-
-
-def test_open_webui_image_is_a_semver_tag(layered_values):
-    """The upstream image comes through the Harbor ghcr proxy, so only the tag shape is guarded."""
-    image = layered_values("open-webui")["image"]
-    assert image["repository"] == "harbor.szymonrichert.pl/proxy-ghcr/open-webui/open-webui"
-    assert SEMVER.match(str(image["tag"])), (
-        f"open-webui image tag must be X.Y.Z, got {image['tag']!r}"
-    )
-
-
-def test_open_webui_connector_env_and_api_gate(layered_values):
-    """The S-214 connector needs API keys, an allowed private origin, and a header-blind REST path."""
-    values = layered_values("open-webui")
-    env = {e["name"]: e.get("value") for e in values["extraEnvVars"]}
-    assert env["ENABLE_API_KEYS"] == "true"
-    assert (
-        env["APP_ALLOWED_PRIVATE_ORIGINS"]
-        == "http://agents-openwebui-connector-app.agents.svc.cluster.local:8004"
-    )
-    assert env["HOST"] == "127.0.0.1"
-    conf = next(r for r in values["extraResources"] if r["kind"] == "ConfigMap")["data"][
-        "default.conf"
-    ]
-    assert 'proxy_set_header X-Forwarded-Email ""' in conf
-    assert 'proxy_set_header Cookie ""' in conf
-    assert "Bearer sk-" in conf
-    gate = next(c for c in values["extraInitContainers"] if c["name"] == "api-gate")
-    assert gate["restartPolicy"] == "Always"
