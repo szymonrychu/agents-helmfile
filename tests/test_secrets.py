@@ -80,13 +80,6 @@ MM_TB_FILE = "values/agents-taskboard/mindmap-token.secrets.yaml"
 MM_DB = "values/agents-mindmap-db/default.secrets.yaml"
 # Every file the mindmap bootstrap writes; the sandboxes of the other tests pre-create them all.
 MINDMAP_FILES = (MM_ORCH, MM_RELAY, MM_TB, MM_HASH, MM_RELAY_ORCH, MM_TB_FILE)
-OW_ORCH = "values/agents-openwebui-connector/raw/orchestrator-token.agents-openwebui-connector.pre.secrets.yaml"
-OW_APP = "values/agents-openwebui-connector/raw/app.agents-openwebui-connector.pre.secrets.yaml"
-OW_RELAY = "values/agents-orchestrator/raw/relay-token.agents-orchestrator.pre.secrets.yaml"
-OW_HASH = "values/agents-orchestrator/service-token-agents-openwebui-connector.secrets.yaml"
-OW_DB = "values/agents-openwebui-connector-db/default.secrets.yaml"
-# Every file the Open WebUI connector bootstrap writes; the sandboxes of the other tests pre-create them all.
-OWUI_FILES = (OW_ORCH, OW_APP, OW_RELAY, OW_HASH)
 SECRET_VARS = ("token", "master", "access", "secret", "plain", "value")
 
 
@@ -136,15 +129,6 @@ def _load(rel: str) -> dict:
         (MM_RELAY_ORCH, {"mindmap.token"}),
         (MM_TB_FILE, {"mindmapTokens"}),
         (MM_DB, {"backups.s3.accessKey", "backups.s3.secretKey"}),
-        (OW_DB, {"backups.s3.accessKey", "backups.s3.secretKey"}),
-        (OW_ORCH, (SECRET_KEYS - {"stringData.tokens"}) | {"stringData.token"}),
-        (OW_RELAY, (SECRET_KEYS - {"stringData.tokens"}) | {"stringData.token"}),
-        (
-            OW_APP,
-            (SECRET_KEYS - {"stringData.tokens"})
-            | {"stringData.api-key", "stringData.signing-key"},
-        ),
-        (OW_HASH, {"serviceApi.tokenHashes.agents-openwebui-connector"}),
         (VLT_DB, {"backups.s3.accessKey", "backups.s3.secretKey"}),
         (HIS_INGEST, (SECRET_KEYS - {"stringData.tokens"}) | {"stringData.token"}),
         (ADMIN_WH, SECRET_KEYS),
@@ -226,7 +210,6 @@ def test_script_does_not_overwrite_existing(tmp_path):
         *APP_FILES,
         *VAULT_FILES,
         *MINDMAP_FILES,
-        *OWUI_FILES,
     ):
         p = tmp_path / rel
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -251,7 +234,6 @@ def test_script_does_not_overwrite_existing(tmp_path):
         *APP_FILES,
         *VAULT_FILES,
         *MINDMAP_FILES,
-        *OWUI_FILES,
     ):
         assert (tmp_path / rel).read_text() == "sentinel: keep\n"
     assert not (tmp_path / "calls").exists(), "touched kubectl/sops/openssl despite existing files"
@@ -306,7 +288,6 @@ def test_webhook_secrets_never_rotate(tmp_path):
         *APP_FILES,
         *VAULT_FILES,
         *MINDMAP_FILES,
-        *OWUI_FILES,
     ):
         p = tmp_path / rel
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -364,7 +345,6 @@ def test_webhook_bootstrap_writes_no_sources(tmp_path):
         *APP_FILES,
         *VAULT_FILES,
         *MINDMAP_FILES,
-        *OWUI_FILES,
     ):
         p = tmp_path / rel
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -437,7 +417,6 @@ def _schedule_sandbox(tmp_path: Path) -> Path:
         *APP_FILES,
         *VAULT_FILES,
         *MINDMAP_FILES,
-        *OWUI_FILES,
     ):
         p = tmp_path / rel
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -858,18 +837,6 @@ def _mindmap_sandbox(tmp_path: Path) -> Path:
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text("sentinel: keep\n")
     for rel in MINDMAP_FILES:
-        (tmp_path / rel).unlink()
-    return bindir
-
-
-def _owui_sandbox(tmp_path: Path) -> Path:
-    """Every target present except the four Open WebUI connector files."""
-    bindir = _mindmap_sandbox(tmp_path)
-    for rel in MINDMAP_FILES:
-        p = tmp_path / rel
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text("sentinel: keep\n")
-    for rel in OWUI_FILES:
         (tmp_path / rel).unlink()
     return bindir
 
@@ -1305,74 +1272,6 @@ def test_mindmap_tokens_not_printed(tmp_path):
         for stream in (r.stdout, r.stderr):
             for value in secrets:
                 assert value not in stream, f"{name}: a mindmap secret was printed"
-
-
-def test_openwebui_connector_secrets_bootstrapped(tmp_path):
-    bindir = _owui_sandbox(tmp_path)
-    r = _run(tmp_path, bindir)
-    assert r.returncode == 0, r.stderr
-    assert _encrypted(tmp_path) == sorted(rel.replace("/", "_") for rel in OWUI_FILES)
-    own = _plain(tmp_path, OW_ORCH)["stringData"]["token"]
-    assert _plain(tmp_path, OW_ORCH) == _manifest(
-        "agents-openwebui-connector-orchestrator-token", "token", own
-    )
-    assert _plain(tmp_path, OW_HASH) == {
-        "serviceApi": {
-            "tokenHashes": {"agents-openwebui-connector": hashlib.sha256(own.encode()).hexdigest()}
-        }
-    }
-    # One relay Secret read by both the orchestrator and the connector: no second copy anywhere.
-    relay = _plain(tmp_path, OW_RELAY)["stringData"]["token"]
-    assert _plain(tmp_path, OW_RELAY) == _manifest(
-        "agents-openwebui-connector-relay-token", "token", relay
-    )
-    app = _plain(tmp_path, OW_APP)
-    assert app["metadata"]["name"] == "agents-openwebui-connector-app"
-    assert set(app["stringData"]) == {"api-key", "signing-key"}
-    assert app["stringData"]["signing-key"].startswith("-----BEGIN PRIVATE KEY-----")
-    assert len({own, relay, app["stringData"]["api-key"]}) == 3
-    # The Open WebUI bot and admin keys cannot be generated: never written by the script.
-    assert '"bot-token"' not in SCRIPT.read_text()
-    assert '"admin-token"' not in SCRIPT.read_text()
-
-
-def test_openwebui_connector_secrets_never_rotate(tmp_path):
-    bindir = _owui_sandbox(tmp_path)
-    assert _run(tmp_path, bindir).returncode == 0
-    for f in (tmp_path / "plain").iterdir():
-        f.unlink()
-    r = _run(tmp_path, bindir)
-    assert r.returncode == 0, r.stderr
-    assert _encrypted(tmp_path) == []
-    for present, absent in ((OW_ORCH, OW_HASH), (OW_HASH, OW_ORCH)):
-        (tmp_path / absent).unlink()
-        (tmp_path / present).write_text("sentinel: keep\n")
-        r = _run(tmp_path, bindir)
-        assert r.returncode == 1
-        assert OW_ORCH in r.stderr and OW_HASH in r.stderr
-        assert _encrypted(tmp_path) == []
-        (tmp_path / absent).write_text("sentinel: keep\n")
-
-
-def test_openwebui_connector_secrets_not_printed(tmp_path):
-    for name, bash_args in (("plain-run", ()), ("traced-run", ("-x",))):
-        root = tmp_path / name
-        root.mkdir()
-        bindir = _owui_sandbox(root)
-        r = _run(root, bindir, *bash_args)
-        assert r.returncode == 0, r.stderr
-        app = _plain(root, OW_APP)["stringData"]
-        own = _plain(root, OW_ORCH)["stringData"]["token"]
-        secrets = [
-            own,
-            hashlib.sha256(own.encode()).hexdigest(),
-            _plain(root, OW_RELAY)["stringData"]["token"],
-            app["api-key"],
-            app["signing-key"].splitlines()[1],
-        ]
-        for stream in (r.stdout, r.stderr):
-            for value in secrets:
-                assert value not in stream, f"{name}: an Open WebUI connector secret was printed"
 
 
 COMMON = "values/agents-orchestrator/common.yaml"

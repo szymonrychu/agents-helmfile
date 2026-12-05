@@ -48,10 +48,6 @@ MM_RELAY_FILE="values/agents-mindmap/raw/relay-token.agents-mindmap.pre.secrets.
 MM_RELAY_ORCH_FILE="values/agents-orchestrator/mindmap-token.secrets.yaml"
 MM_TB_RAW_FILE="values/agents-mindmap/raw/taskboard-token.agents-mindmap.pre.secrets.yaml"
 MM_TB_FILE="values/agents-taskboard/mindmap-token.secrets.yaml"
-OW_ORCH_FILE="values/agents-openwebui-connector/raw/orchestrator-token.agents-openwebui-connector.pre.secrets.yaml"
-OW_HASH_FILE="values/agents-orchestrator/service-token-agents-openwebui-connector.secrets.yaml"
-OW_RELAY_FILE="values/agents-orchestrator/raw/relay-token.agents-orchestrator.pre.secrets.yaml"
-OW_APP_FILE="values/agents-openwebui-connector/raw/app.agents-openwebui-connector.pre.secrets.yaml"
 TOKEN_KEY="${BOOTSTRAP_TOKEN_KEY:-CLAUDE_CODE_OAUTH_TOKEN}"
 # Namespaces searched in order; the first holding the key name wins (tatara, magic-trainer, mtg-engine).
 read -r -a NAMESPACES <<<"${BOOTSTRAP_NAMESPACES:-tatara magic-trainer mtg-engine}"
@@ -378,31 +374,6 @@ bootstrap_mindmap() {
     '{mindmapTokens: $ENV.TOKEN}'
 }
 
-# bootstrap_openwebui_connector: the secrets of agents-openwebui-connector that can be generated.
-# Connector to orchestrator: a raw Secret plus the orchestrator's sha256. Orchestrator to connector
-# (the relay bearer): ONE raw Secret, applied with the orchestrator release (which starts first) and
-# read by both the orchestrator (ORCH_OPENWEBUI_TOKEN) and the connector (OWUI_RELAY_TOKEN). The App
-# identity: a random api key and an Ed25519 private key, one raw Secret. The Open WebUI bot and admin
-# keys come from Open WebUI itself and cannot be generated: they are a manual Secret
-# (agents-openwebui-connector-webui, keys bot-token and admin-token; see README).
-bootstrap_openwebui_connector() {
-  bootstrap_mindmap_pair "$OW_ORCH_FILE" agents-openwebui-connector-orchestrator-token "$OW_HASH_FILE" \
-    '{serviceApi: {tokenHashes: {"agents-openwebui-connector": $ENV.DIGEST}}}'
-  if [[ ! -e "$OW_RELAY_FILE" ]]; then
-    TOKEN="$(openssl rand -hex 32)" NAME=agents-openwebui-connector-relay-token jq -n '{
-        apiVersion: "v1", kind: "Secret", metadata: {name: $ENV.NAME},
-        type: "Opaque", stringData: {token: $ENV.TOKEN}}' |
-      encrypt_to "$OW_RELAY_FILE"
-  fi
-  if [[ ! -e "$OW_APP_FILE" ]]; then
-    API_KEY="$(openssl rand -hex 32)" SIGNING_KEY="$(openssl genpkey -algorithm ed25519)" \
-      NAME=agents-openwebui-connector-app jq -n '{
-        apiVersion: "v1", kind: "Secret", metadata: {name: $ENV.NAME},
-        type: "Opaque", stringData: {"api-key": $ENV.API_KEY, "signing-key": $ENV.SIGNING_KEY}}' |
-      encrypt_to "$OW_APP_FILE"
-  fi
-}
-
 bootstrap_orchestrator
 bootstrap_database
 bootstrap_service_token agents-webhook "$WH_FILE" "$WH_TOKEN_FILE"
@@ -421,5 +392,4 @@ bootstrap_service_token agents-app-connector "$APP_FILE" "$APP_HASH_FILE"
 bootstrap_service_token agents-vault "$VLT_FILE" "$VLT_HASH_FILE"
 bootstrap_vault_token
 bootstrap_mindmap
-bootstrap_openwebui_connector
 echo "secrets bootstrap done (existing files left untouched)" >&2
