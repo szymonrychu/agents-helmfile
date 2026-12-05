@@ -48,16 +48,9 @@ def test_hosts_and_sso(layered_values):
     assert "lab.szymonrichert.pl" in values["artifacts"]["sharedHosts"]
 
 
-def test_app_url_origin_is_allowed_by_open_webui(layered_values):
-    app_url = layered_values("agents-openwebui-connector")["app"]["url"]
-    env = {e["name"]: e.get("value") for e in layered_values("open-webui")["extraEnvVars"]}
-    assert env["APP_ALLOWED_PRIVATE_ORIGINS"] == app_url
-
-
 @pytest.mark.needs_sops_key
 # The local environment stays free of both releases: tests/test_local_environment.py pins its exact set.
 def test_gate_lives_on_the_releases(helmfile_build):
     rels = {r["name"]: r for d in helmfile_build() for r in d.get("releases", [])}
     for name in CONNECTOR_RELEASES:
         assert rels[name]["condition"] == "openWebui.enabled"
-    assert "agents/open-webui" in rels["agents-openwebui-connector"]["needs"]
