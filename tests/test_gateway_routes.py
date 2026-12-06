@@ -47,9 +47,15 @@ NO_DENYLIST = {"agents-app-connector-admin", "agents-webhook-ingest"}
 EXTRAS = {
     "agents-app-connector-device": {"rateLimit": {"rps": 5}, "bodyLimit": "9Mi"},
     "agents-orchestrator": {"idleTimeout": "3600s"},
+    "agents-taskboard": {"idleTimeout": "3600s"},
     "agents-webhook-ingest": {"bodyLimit": "6Mi"},
 }
-RULE_TIMEOUTS = {"agents-orchestrator": "3600s", "agents-webhook-ingest": "60s"}
+RULE_TIMEOUTS = {"agents-webhook-ingest": "60s"}
+# Rendered timeouts.request: 0s (disabled) on idleTimeout routes, whose SSE streams
+# (orchestrator /api/v1/stream, taskboard /taskboard/api/v1/stream) are bounded only by
+# streamIdleTimeout; else the chart default 60s.
+STREAMING = {"agents-orchestrator", "agents-taskboard"}
+SECTION = "https-lab-szymonrichert-pl"
 
 
 @pytest.fixture(scope="module")
@@ -123,11 +129,21 @@ def test_rendered_routes(rendered):
     assert set(httproutes) == set(ROUTES)
     for name, (path, service, port) in ROUTES.items():
         spec = httproutes[name]["spec"]
-        assert spec["parentRefs"][0]["name"] == "public"
+        assert [(p["name"], p["sectionName"]) for p in spec["parentRefs"]] == [
+            ("public", SECTION)
+        ], name
         assert spec["hostnames"] == [HOST]
         (rule,) = spec["rules"]
         assert rule["matches"] == [{"path": {"type": "PathPrefix", "value": path}}]
         assert rule["backendRefs"] == [{"name": service, "port": port}]
+        expected = "0s" if name in STREAMING else RULE_TIMEOUTS.get(name, "60s")
+        assert rule["timeouts"] == {"request": expected}, name
+
+
+def test_rendered_stream_idle_timeouts(rendered):
+    for name in STREAMING:
+        policy = rendered[("BackendTrafficPolicy", name)]
+        assert policy["spec"]["timeout"] == {"http": {"streamIdleTimeout": "3600s"}}, name
 
 
 def test_rendered_denylist(rendered):

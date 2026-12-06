@@ -4,12 +4,12 @@
 # the pod CIDR 10.244.0.0/16: behind Envoy a pod arrives with its pod IP.
 routes:
   agents-app-connector-admin:
-    hostnames: [lab.szymonrichert.pl]
+    hostnames: &hosts [lab.szymonrichert.pl]
     rules:
       - matches: [{path: {type: PathPrefix, value: /app/admin}}]
         backend: {service: agents-app-connector-admin, port: 80}
   agents-app-connector-device:
-    hostnames: [lab.szymonrichert.pl]
+    hostnames: *hosts
     rules:
       - matches: [{path: {type: PathPrefix, value: /app/v1/sketch}}]
         backend: {service: agents-app-connector-app, port: 80}
@@ -24,71 +24,74 @@ routes:
     rateLimit: {rps: 5}
     bodyLimit: 9Mi
   agents-history:
-    hostnames: [lab.szymonrichert.pl]
+    hostnames: *hosts
     rules:
       - matches: [{path: {type: PathPrefix, value: /history}}]
         backend: {service: agents-history, port: 80}
     clientCIDRs: {deny: *denylist}
   agents-matrix-connector-api:
-    hostnames: [lab.szymonrichert.pl]
+    hostnames: *hosts
     rules:
       - matches: [{path: {type: PathPrefix, value: /matrix/api}}]
         backend: {service: agents-matrix-connector-api, port: 8000}
     clientCIDRs: {deny: *denylist}
   agents-mindmap:
-    hostnames: [lab.szymonrichert.pl]
+    hostnames: *hosts
     rules:
       - matches: [{path: {type: PathPrefix, value: /mindmap}}]
         backend: {service: agents-mindmap-web, port: 80}
     clientCIDRs: {deny: *denylist}
-  # nginx proxy-read/send-timeout 3600
+  # nginx proxy-read/send-timeout 3600, idle-only: SSE /api/v1/stream and
+  # /api/v1/sessions/<id>/events/stream. idleTimeout renders timeouts.request 0s.
   agents-orchestrator:
-    hostnames: [lab.szymonrichert.pl]
+    hostnames: *hosts
     rules:
       - matches: [{path: {type: PathPrefix, value: /api}}]
         backend: {service: agents-orchestrator, port: 80}
-        timeout: 3600s
     clientCIDRs: {deny: *denylist}
     idleTimeout: 3600s
   agents-schedule:
-    hostnames: [lab.szymonrichert.pl]
+    hostnames: *hosts
     rules:
       - matches: [{path: {type: PathPrefix, value: /schedules}}]
         backend: {service: agents-schedule-api, port: 80}
     clientCIDRs: {deny: *denylist}
+  # SSE /taskboard/api/v1/stream is held open 71-122s: the chart's default 60s request
+  # timeout would cut it. idleTimeout renders timeouts.request 0s.
   agents-taskboard:
-    hostnames: [lab.szymonrichert.pl]
+    hostnames: *hosts
     rules:
       - matches: [{path: {type: PathPrefix, value: /taskboard}}]
         backend: {service: agents-taskboard-web, port: 80}
     clientCIDRs: {deny: *denylist}
+    idleTimeout: 3600s
   agents-usage:
-    hostnames: [lab.szymonrichert.pl]
+    hostnames: *hosts
     rules:
       - matches: [{path: {type: PathPrefix, value: /usage}}]
         backend: {service: agents-usage, port: 80}
     clientCIDRs: {deny: *denylist}
   agents-vault:
-    hostnames: [lab.szymonrichert.pl]
+    hostnames: *hosts
     rules:
       - matches: [{path: {type: PathPrefix, value: /vault}}]
         backend: {service: agents-vault-web, port: 80}
     clientCIDRs: {deny: *denylist}
   agents-web:
-    hostnames: [lab.szymonrichert.pl]
+    hostnames: *hosts
     rules:
       - matches: [{path: {type: PathPrefix, value: /}}]
         backend: {service: agents-web, port: 8080}
     clientCIDRs: {deny: *denylist}
   agents-webhook-api:
-    hostnames: [lab.szymonrichert.pl]
+    hostnames: *hosts
     rules:
       - matches: [{path: {type: PathPrefix, value: /webhooks/api}}]
         backend: {service: agents-webhook-api, port: 80}
     clientCIDRs: {deny: *denylist}
   # nginx proxy-body-size 6m, proxy-read/send-timeout 60; no denylist (webhook senders).
   agents-webhook-ingest:
-    hostnames: [lab.szymonrichert.pl]
+    hostnames: *hosts
     rules:
       - matches: [{path: {type: PathPrefix, value: /webhook}}]
         backend: {service: agents-webhook-ingest, port: 80}
