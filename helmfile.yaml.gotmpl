@@ -81,7 +81,7 @@ releases:
   - name: agents-orchestrator
     namespace: agents
     chart: oci://harbor.szymonrichert.pl/charts/agents-orchestrator
-    version: 0.1.0-main.69800f0
+    version: 0.1.0-main.1baaf77
     timeout: 600
     needs:
       - agents/agents-orchestrator-db
@@ -344,7 +344,7 @@ releases:
     namespace: agents
     condition: matrixConnector.enabled
     chart: oci://harbor.szymonrichert.pl/charts/agents-matrix-connector
-    version: 0.1.0-main.b257348
+    version: 0.1.0-main.22fa401
     timeout: 600
     needs:
       - agents/agents-matrix-connector-db
@@ -358,7 +358,6 @@ releases:
     secrets:
     - values/agents-matrix-connector/default.secrets.yaml
     - values/agents-matrix-connector/agent-token.secrets.yaml
-    - values/agents-matrix-connector/taskboard-token.secrets.yaml
     #{{ end }}
 
   - name: agents-web
