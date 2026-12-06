@@ -29,7 +29,6 @@ postinstall = [
     "helm plugin install https://github.com/jkroepke/helm-secrets/releases/download/v4.7.4/secrets-getter-4.7.4.tgz --verify=false 2> /dev/null || true",
     "helm plugin install https://github.com/jkroepke/helm-secrets/releases/download/v4.7.4/secrets-post-renderer-4.7.4.tgz --verify=false 2> /dev/null || true",
     "helm plugin install https://github.com/databus23/helm-diff --version v3.15.15 --verify=false 2> /dev/null || true",
-    "pre-commit install || true",
 ]
 
 [tasks.lint]
