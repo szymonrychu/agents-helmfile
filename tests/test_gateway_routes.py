@@ -7,6 +7,7 @@ node IPs becomes a SecurityPolicy deny rule, extended with the pod CIDR 10.244.0
 Envoy a pod reaches the route with its pod IP, not the node IP nginx sees today.
 """
 
+import re
 import shutil
 import subprocess
 
@@ -54,7 +55,7 @@ RULE_TIMEOUTS = {"agents-webhook-ingest": "60s"}
 # Rendered timeouts.request: 0s (disabled) on idleTimeout routes, whose SSE streams
 # (orchestrator /api/v1/stream, taskboard /taskboard/api/v1/stream) are bounded only by
 # streamIdleTimeout; else the chart default 60s.
-STREAMING = {"agents-orchestrator", "agents-taskboard"}
+STREAMING = {name for name, extra in EXTRAS.items() if "idleTimeout" in extra}
 SECTION = "https-lab-szymonrichert-pl"
 
 
@@ -77,7 +78,7 @@ def test_release_declared(release, repo_root):
     assert default["gatewayRoutes"]["enabled"] is True
     # local (k3s compose) has no Envoy Gateway CRDs.
     local = (repo_root / "environments" / "local.yaml.gotmpl").read_text()
-    assert "gatewayRoutes:\n  enabled: false" in local
+    assert re.search(r"^gatewayRoutes:\s*\n\s+enabled:\s*false\b", local, re.MULTILINE)
 
 
 def test_one_route_per_live_ingress(routes):
