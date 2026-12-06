@@ -374,6 +374,18 @@ releases:
       application: agents-web
     <<: *default
 
+  # Envoy Gateway HTTPRoutes for lab.szymonrichert.pl (S-201), one per Ingress; inert until
+  # the infrastructure edge-gateway lists the host in migratedHosts.
+  - name: gateway-routes
+    namespace: agents
+    condition: gatewayRoutes.enabled
+    chart: oci://harbor.szymonrichert.pl/charts/gateway-routes
+    version: 0.1.0
+    labels:
+      purpose: agents
+      application: gateway-routes
+    <<: *default
+
   # Local chart (no upstream chart fits): TEI embedding server for agents-mindmap, no database.
   - name: agents-embeddings
     namespace: agents

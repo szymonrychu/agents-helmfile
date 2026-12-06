@@ -1,0 +1,142 @@
+"""Envoy Gateway routes for lab.szymonrichert.pl (S-201 Task 8): parity with the live Ingresses.
+
+One HTTPRoute per Ingress of namespace agents (13 on 2026-12-06, all on lab.szymonrichert.pl),
+same path prefix and backend (the Service port `http`, which the oauth2-proxy admission
+controller points at the sidecar, so SSO is unchanged). The nginx denylist-source-range of the
+node IPs becomes a SecurityPolicy deny rule, extended with the pod CIDR 10.244.0.0/16: behind
+Envoy a pod reaches the route with its pod IP, not the node IP nginx sees today.
+"""
+
+import shutil
+import subprocess
+
+import pytest
+import yaml
+
+pytestmark = pytest.mark.critical
+
+HOST = "lab.szymonrichert.pl"
+CHART = "oci://harbor.szymonrichert.pl/charts/gateway-routes"
+DENYLIST = [
+    "192.168.1.26/32",
+    "192.168.1.27/32",
+    "192.168.1.28/32",
+    "192.168.1.29/32",
+    "192.168.1.65/32",
+    "10.244.0.0/16",
+]
+# route (= live Ingress name): (path prefix, Service, port number of Service port `http`)
+ROUTES = {
+    "agents-app-connector-admin": ("/app/admin", "agents-app-connector-admin", 80),
+    "agents-app-connector-device": ("/app/v1/sketch", "agents-app-connector-app", 80),
+    "agents-history": ("/history", "agents-history", 80),
+    "agents-matrix-connector-api": ("/matrix/api", "agents-matrix-connector-api", 8000),
+    "agents-mindmap": ("/mindmap", "agents-mindmap-web", 80),
+    "agents-orchestrator": ("/api", "agents-orchestrator", 80),
+    "agents-schedule": ("/schedules", "agents-schedule-api", 80),
+    "agents-taskboard": ("/taskboard", "agents-taskboard-web", 80),
+    "agents-usage": ("/usage", "agents-usage", 80),
+    "agents-vault": ("/vault", "agents-vault-web", 80),
+    "agents-web": ("/", "agents-web", 8080),
+    "agents-webhook-api": ("/webhooks/api", "agents-webhook-api", 80),
+    "agents-webhook-ingest": ("/webhook", "agents-webhook-ingest", 80),
+}
+# Live Ingresses without denylist-source-range.
+NO_DENYLIST = {"agents-app-connector-admin", "agents-webhook-ingest"}
+# Annotation parity beyond path and denylist: limit-rps, proxy-body-size, proxy-read/send-timeout.
+EXTRAS = {
+    "agents-app-connector-device": {"rateLimit": {"rps": 5}, "bodyLimit": "9Mi"},
+    "agents-orchestrator": {"idleTimeout": "3600s"},
+    "agents-webhook-ingest": {"bodyLimit": "6Mi"},
+}
+RULE_TIMEOUTS = {"agents-orchestrator": "3600s", "agents-webhook-ingest": "60s"}
+
+
+@pytest.fixture(scope="module")
+def routes(layered_values):
+    return layered_values("gateway-routes")["routes"]
+
+
+@pytest.fixture(scope="module")
+def release(repo_root):
+    doc = yaml.safe_load((repo_root / "helmfile.yaml.gotmpl").read_text())
+    return next(r for r in doc["releases"] if r["name"] == "gateway-routes")
+
+
+def test_release_declared(release, repo_root):
+    assert release["chart"] == CHART
+    assert release["namespace"] == "agents"
+    assert release["condition"] == "gatewayRoutes.enabled"
+    default = yaml.safe_load((repo_root / "environments" / "default.yaml").read_text())
+    assert default["gatewayRoutes"]["enabled"] is True
+    # local (k3s compose) has no Envoy Gateway CRDs.
+    local = (repo_root / "environments" / "local.yaml.gotmpl").read_text()
+    assert "gatewayRoutes:\n  enabled: false" in local
+
+
+def test_one_route_per_live_ingress(routes):
+    assert set(routes) == set(ROUTES)
+    for name, (path, service, port) in ROUTES.items():
+        route = routes[name]
+        assert route["hostnames"] == [HOST], name
+        assert len(route["rules"]) == 1, name
+        rule = route["rules"][0]
+        assert rule["matches"] == [{"path": {"type": "PathPrefix", "value": path}}], name
+        assert rule["backend"] == {"service": service, "port": port}, name
+        assert rule.get("timeout") == RULE_TIMEOUTS.get(name), name
+
+
+def test_denylist(routes):
+    for name, route in routes.items():
+        expected = None if name in NO_DENYLIST else {"deny": DENYLIST}
+        assert route.get("clientCIDRs") == expected, name
+
+
+def test_annotation_parity(routes):
+    keys = {"rateLimit", "bodyLimit", "idleTimeout", "websocket", "oidc", "extAuth", "basicAuth"}
+    for name, route in routes.items():
+        got = {k: v for k, v in route.items() if k in keys}
+        assert got == EXTRAS.get(name, {}), name
+        assert route.get("securityHeaders", True) is True, name
+
+
+@pytest.fixture(scope="module")
+def rendered(release, layered_values, tmp_path_factory):
+    if shutil.which("helm") is None:
+        pytest.fail("helm is not on PATH (run under `mise exec`/`mise run`)")
+    values = tmp_path_factory.mktemp("gateway-routes") / "values.yaml"
+    values.write_text(yaml.safe_dump(layered_values("gateway-routes")))
+    proc = subprocess.run(  # noqa: PLW1510
+        ["helm", "template", "gateway-routes", CHART, "--version", release["version"]]
+        + ["--namespace", "agents", "-f", str(values)],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert proc.returncode == 0, proc.stderr
+    docs = [d for d in yaml.safe_load_all(proc.stdout) if d]
+    return {(d["kind"], d["metadata"]["name"]): d for d in docs}
+
+
+def test_rendered_routes(rendered):
+    httproutes = {n: d for (k, n), d in rendered.items() if k == "HTTPRoute"}
+    assert set(httproutes) == set(ROUTES)
+    for name, (path, service, port) in ROUTES.items():
+        spec = httproutes[name]["spec"]
+        assert spec["parentRefs"][0]["name"] == "public"
+        assert spec["hostnames"] == [HOST]
+        (rule,) = spec["rules"]
+        assert rule["matches"] == [{"path": {"type": "PathPrefix", "value": path}}]
+        assert rule["backendRefs"] == [{"name": service, "port": port}]
+
+
+def test_rendered_denylist(rendered):
+    policies = {n: d for (k, n), d in rendered.items() if k == "SecurityPolicy"}
+    assert set(policies) == set(ROUTES) - NO_DENYLIST
+    for name, policy in policies.items():
+        authz = policy["spec"]["authorization"]
+        assert authz["defaultAction"] == "Allow", name
+        assert authz["rules"] == [
+            {"name": "deny-cidrs", "action": "Deny", "principal": {"clientCIDRs": DENYLIST}}
+        ], name
+        assert set(policy["spec"]) == {"targetRefs", "authorization"}, name

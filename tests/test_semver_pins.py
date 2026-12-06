@@ -55,6 +55,7 @@ RELEASES = (
     "agents-matrix-connector",
     "agents-web",
     "agents-embeddings",
+    "gateway-routes",
 )
 # Releases whose image is not a harbor containers build and so is outside the X.Y.Z rule above:
 # pinned instead by exact upstream tag plus sha256 digest (test_non_harbor_exceptions_pinned).
