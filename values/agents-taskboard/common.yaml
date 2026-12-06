@@ -24,7 +24,7 @@ orchestrator:
 # The delegate token list (delegateTokens) comes from delegate-token.secrets.yaml (SOPS) and renders
 # the in-namespace delegate component (port 8003, no ingress, no oauth2): the agents-app-connector
 # relays the Tasks tab of the device app to it, as a user. The connector holds the same value as
-# taskboard.token; it differs from the relay token above.
+# taskboard.token (the list holds that one entry); it differs from the relay token above.
 
 # Spec autostart usage gate (S-51): the notifier asks agents-usage's service listener (port 8001,
 # bearer token) whether a session may start. The token (usage.token) comes from
