@@ -2,6 +2,7 @@
 
 Lessons that outlive a session. Newest first.
 
+- 2026-12-06: **S-160 orchestrator pin: agents-orchestrator 16.5.0 to 16.5.1** (chart `0.1.0-main.75f7f17`, tag v16.5.1 = 75f7f17; chart verified with `helm show chart`). Not applied here.
 - 2026-12-06: **S-187 pins: agents-matrix-connector 2.2.1 to 2.3.0, agents-taskboard 0.21.1 to 0.22.0, `ORCH_ANY_MCP_PLUGINS_REF` v0.75.1 to v0.75.2, new `ORCH_CHAT_LINK_OWNER_ROOMS` in values/agents-orchestrator/default.yaml.** Charts `0.1.0-main.b257348` (tag v2.3.0) and `0.1.0-main.de968f3` (tag v0.22.0), sha7 of the tag commits via `git ls-remote --tags`; Harbor chart existence not verified here (check-pins covers it). Orchestrator image and chart not moved here. Not applied here.
 - 2026-12-06: **S-187 orchestrator pin: agents-orchestrator 16.4.0 to 16.5.0** (chart `0.1.0-main.1b9f4e3`, merge commit of v16.5.0; chart verified with `helm show chart`). tests/test_check_pins.py hardcoded pins updated. Not applied here.
 - 2026-12-06: **Pin agents-orchestrator 16.3.0 to 16.4.0 (S-160: successor check re-drives stuck handover, #224-#228) and claude-code-wrapper 0.25.4 to 0.25.5 (router drops tracked subagent when TaskStop errors).** Image `16.4.0` / chart `0.1.0-main.8497ea7` (tag v16.4.0 = 8497ea7; chart confirmed with `helm show chart` from harbor); wrapper tag v0.25.5 = 37878d1. tests/test_check_pins.py hardcoded pins updated. Not applied here.
