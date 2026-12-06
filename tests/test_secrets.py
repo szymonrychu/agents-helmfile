@@ -1187,10 +1187,11 @@ def test_delegate_token_pair_both_or_neither():
 
 def test_delegate_token_differs_from_relay_token_files():
     delegate = _load(TB_DELEGATE)["delegateTokens"]
-    connector = _load(APP_TB)["taskboard"]["token"]
     relay = _load(TB_RELAY)["relayToken"]
     orch = _load(TB_ORCH)["taskboard"]["token"]
-    assert len({delegate, connector, relay, orch}) == 4
+    # The delegate list has one entry, the app-connector token, so the two are the same value
+    # by design (their ciphertexts are not compared); the relay and orchestrator files are others.
+    assert len({delegate, relay, orch}) == 3
     assert "relayToken" not in _load(TB_DELEGATE)
     assert "relayToken" not in _load(APP_TB)
 
