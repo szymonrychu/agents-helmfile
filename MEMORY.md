@@ -2,6 +2,7 @@
 
 Lessons that outlive a session. Newest first.
 
+- 2026-12-06: **S-251 pins: agents-orchestrator 16.6.1 to 16.8.0, agents-taskboard 0.22.0 to 0.25.0, agents-web 5.15.1 to 5.17.0, `ORCH_ANY_MCP_PLUGINS_REF` v0.75.2 to v0.76.0.** Charts `0.1.0-main.69800f0`, `0.1.0-main.65482fb`, `0.1.0-main.4594927` (sha7 of the tag commits via `git rev-list -n1`); Harbor chart existence not verified here (check-pins covers it). Not applied here.
 - 2026-12-06: **S-248 orchestrator pin: agents-orchestrator 16.6.0 to 16.6.1** (follow-up fix: a links session sending to a non-owner room is no longer refused with link_required, T-1159, agents-orchestrator #234; chart `0.1.0-main.1abbc93`, tag v16.6.1 = 1abbc93; chart verified with `helm show chart`). Not applied here.
 - 2026-12-06: **S-248 orchestrator pin: agents-orchestrator 16.5.1 to 16.6.0** (owner-DM links guard, T-1161, agents-orchestrator #233; chart `0.1.0-main.c4b8523`, tag v16.6.0 = c4b8523; chart verified with `helm show chart`). `ORCH_TASKBOARD_RELAY=true` now comes from the chart configmap, no helmfile override. Not applied here.
 - 2026-12-06: **S-160 orchestrator pin: agents-orchestrator 16.5.0 to 16.5.1** (chart `0.1.0-main.75f7f17`, tag v16.5.1 = 75f7f17; chart verified with `helm show chart`). Not applied here.
