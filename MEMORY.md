@@ -2,6 +2,7 @@
 
 Lessons that outlive a session. Newest first.
 
+- 2026-12-06: **S-255 pin: `ORCH_ANY_MCP_PLUGINS_REF` v0.76.0 to v0.76.1** (any-mcp-tatara-plugins T-1189: approval_ask and decision_ask texts say they are never used for operational steps; tag v0.76.1 exists on origin). Not applied here.
 - 2026-12-06: **S-252 pins: agents-orchestrator 16.8.0 to 16.9.0 (chart `0.1.0-main.1baaf77`, links-only guard), agents-matrix-connector 2.3.0 to 3.0.0 (chart `0.1.0-main.22fa401`).** The S-63 matrix approval mirror is removed with connector 3.0.0 (the `approvals:` block and the connector's `taskboard-token.secrets.yaml` are gone), `ownerRoom` is set so the owner DM keeps `questions: links`. The matching entry in `values/agents-taskboard/delegate-token.secrets.yaml` (one encrypted list, entries unlabeled) was left: it cannot be identified without decrypting. Not applied here.
 - 2026-12-06: **S-251 pins: agents-orchestrator 16.6.1 to 16.8.0, agents-taskboard 0.22.0 to 0.25.0, agents-web 5.15.1 to 5.17.0, `ORCH_ANY_MCP_PLUGINS_REF` v0.75.2 to v0.76.0.** Charts `0.1.0-main.69800f0`, `0.1.0-main.65482fb`, `0.1.0-main.4594927` (sha7 of the tag commits via `git rev-list -n1`); Harbor chart existence not verified here (check-pins covers it). Not applied here.
 - 2026-12-06: **S-248 orchestrator pin: agents-orchestrator 16.6.0 to 16.6.1** (follow-up fix: a links session sending to a non-owner room is no longer refused with link_required, T-1159, agents-orchestrator #234; chart `0.1.0-main.1abbc93`, tag v16.6.1 = 1abbc93; chart verified with `helm show chart`). Not applied here.
