@@ -9,3 +9,5 @@ appConnector:
   enabled: true
 matrixConnector:
   enabled: true
+gatewayRoutes:
+  enabled: true
