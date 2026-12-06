@@ -14,3 +14,4 @@ ingress:
 # Production only: the local environment has no chat (test_local_orchestrator_settings).
 env:
   ORCH_CHAT_LINK_HOSTS: lab.szymonrichert.pl
+  ORCH_CHAT_LINK_OWNER_ROOMS: "!iLWrAwaTMYnINJsyNv:szymonrichert.pl"
