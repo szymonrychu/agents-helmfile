@@ -2,6 +2,7 @@
 
 Lessons that outlive a session. Newest first.
 
+- 2026-12-08: S-201 gateway-routes denylist pod CIDR is now Cilium's cluster-pool 10.245.0.0/16 (flannel's 10.244.0.0/16 is gone; the T8 entry naming 10.244.0.0/16 is superseded).
 - 2026-12-08: **S-292 pins (T-1333): claude-code-wrapper 0.26.0 to 0.27.0 (agentImage and ORCH_AGENT_IMAGES), ORCH_ANY_MCP_PLUGINS_REF v0.80.0 to v0.81.0, agents-orchestrator 16.16.2 to 16.17.0 (chart `0.1.0-main.d4b9295`), agents-taskboard 0.28.2 to 1.0.0 (chart `0.1.0-main.a71cdda`), agents-web 5.18.1 to 5.19.0 (chart `0.1.0-main.b9bd1fe`).** Chart shas are the tag commits (`git ls-remote --tags`); charts verified with `helm show chart`. tests/test_check_pins.py hardcoded pins updated. Not applied here.
 - 2026-12-08: **S-230 pin: agents-orchestrator 16.16.1 to 16.16.2** (chart `0.1.0-main.584846c`, tag v16.16.2 = 584846c). 16.16.2 carries the agents-orchestrator PR #249 hardening: approval_not_owner and the revoked_at migration 0081. tests/test_check_pins.py hardcoded pins updated. ORCH_ANY_MCP_PLUGINS_REF stays v0.80.0. Not applied here.
 - 2026-12-08: **S-271 pin: agents-orchestrator 16.16.0 to 16.16.1** (chart `0.1.0-main.cf9b025`, tag v16.16.1 = cf9b025). 16.16.1 carries the discard superleader notice (agents-orchestrator PR #250). tests/test_check_pins.py hardcoded pins updated. Tag verified with `git ls-remote --tags`; chart verified with `helm show chart`. Not applied here.

@@ -1,7 +1,7 @@
 # One HTTPRoute per live Ingress on lab.szymonrichert.pl (S-201 Task 8), same name, path and
 # backend. Backends are the Service port `http`, which the oauth2-proxy admission controller
 # points at the sidecar, so SSO is unchanged. The nginx denylist-source-range (node IPs) gains
-# the pod CIDR 10.244.0.0/16: behind Envoy a pod arrives with its pod IP.
+# the pod CIDR 10.245.0.0/16: behind Envoy a pod arrives with its pod IP.
 routes:
   agents-app-connector-admin:
     hostnames: &hosts [lab.szymonrichert.pl]
@@ -20,7 +20,7 @@ routes:
         - 192.168.1.28/32
         - 192.168.1.29/32
         - 192.168.1.65/32
-        - 10.244.0.0/16
+        - 10.245.0.0/16
     rateLimit: {rps: 5}
     bodyLimit: 9Mi
   agents-history:
