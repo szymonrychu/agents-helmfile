@@ -2,6 +2,7 @@
 
 Lessons that outlive a session. Newest first.
 
+- 2026-12-08: **S-230 pin: agents-orchestrator 16.16.1 to 16.16.2** (chart `0.1.0-main.584846c`, tag v16.16.2 = 584846c). 16.16.2 carries the agents-orchestrator PR #249 hardening: approval_not_owner and the revoked_at migration 0081. tests/test_check_pins.py hardcoded pins updated. ORCH_ANY_MCP_PLUGINS_REF stays v0.80.0. Not applied here.
 - 2026-12-08: **S-271 pin: agents-orchestrator 16.16.0 to 16.16.1** (chart `0.1.0-main.cf9b025`, tag v16.16.1 = cf9b025). 16.16.1 carries the discard superleader notice (agents-orchestrator PR #250). tests/test_check_pins.py hardcoded pins updated. Tag verified with `git ls-remote --tags`; chart verified with `helm show chart`. Not applied here.
 - 2026-12-08: **S-271 plugins pin (T-1254): `ORCH_ANY_MCP_PLUGINS_REF` v0.79.0 to v0.80.0** (any-mcp-tatara-plugins tag v0.80.0 = 64b50b8: orchestrator_hook fresh_start/task_updated, self_close spec_in_progress 409 doc). Tag verified with `git ls-remote --tags`. Not applied here.
 - 2026-12-08: **S-230 pin (T-1271): agents-orchestrator 16.15.0 to 16.16.0** (chart `0.1.0-main.50546c7`, tag v16.16.0 = 50546c7). Adds the S-230 command grants overlay (16.16.0). `ORCH_ANY_MCP_PLUGINS_REF` v0.78.0 to v0.79.0. tests/test_check_pins.py hardcoded pins updated. Tag verified with `git ls-remote --tags`; chart verified with `helm show chart`. Not applied here.
