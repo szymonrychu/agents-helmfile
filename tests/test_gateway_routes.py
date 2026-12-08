@@ -3,7 +3,7 @@
 One HTTPRoute per Ingress of namespace agents (13 on 2026-12-06, all on lab.szymonrichert.pl),
 same path prefix and backend (the Service port `http`, which the oauth2-proxy admission
 controller points at the sidecar, so SSO is unchanged). The nginx denylist-source-range of the
-node IPs becomes a SecurityPolicy deny rule, extended with the pod CIDR 10.244.0.0/16: behind
+node IPs becomes a SecurityPolicy deny rule, extended with the pod CIDR 10.245.0.0/16: behind
 Envoy a pod reaches the route with its pod IP, not the node IP nginx sees today.
 """
 
@@ -24,7 +24,7 @@ DENYLIST = [
     "192.168.1.28/32",
     "192.168.1.29/32",
     "192.168.1.65/32",
-    "10.244.0.0/16",
+    "10.245.0.0/16",
 ]
 # route (= live Ingress name): (path prefix, Service, port number of Service port `http`)
 ROUTES = {
