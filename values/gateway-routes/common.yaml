@@ -2,12 +2,15 @@
 # backend. Backends are the Service port `http`, which the oauth2-proxy admission controller
 # points at the sidecar, so SSO is unchanged. The nginx denylist-source-range (node IPs) gains
 # the pod CIDR 10.245.0.0/16: behind Envoy a pod arrives with its pod IP.
+# Routes whose backend sits behind the oauth2-proxy admission sidecar also allow only the LAN
+# 192.168.1.0/24 (owner decision D6); the device and webhook-ingest routes stay open.
 routes:
   agents-app-connector-admin:
     hostnames: &hosts [lab.szymonrichert.pl]
     rules:
       - matches: [{path: {type: PathPrefix, value: /app/admin}}]
         backend: {service: agents-app-connector-admin, port: 80}
+    clientCIDRs: {allow: &lanallow [192.168.1.0/24]}
   agents-app-connector-device:
     hostnames: *hosts
     rules:
@@ -28,19 +31,19 @@ routes:
     rules:
       - matches: [{path: {type: PathPrefix, value: /history}}]
         backend: {service: agents-history, port: 80}
-    clientCIDRs: {deny: *denylist}
+    clientCIDRs: {deny: *denylist, allow: *lanallow}
   agents-matrix-connector-api:
     hostnames: *hosts
     rules:
       - matches: [{path: {type: PathPrefix, value: /matrix/api}}]
         backend: {service: agents-matrix-connector-api, port: 8000}
-    clientCIDRs: {deny: *denylist}
+    clientCIDRs: {deny: *denylist, allow: *lanallow}
   agents-mindmap:
     hostnames: *hosts
     rules:
       - matches: [{path: {type: PathPrefix, value: /mindmap}}]
         backend: {service: agents-mindmap-web, port: 80}
-    clientCIDRs: {deny: *denylist}
+    clientCIDRs: {deny: *denylist, allow: *lanallow}
   # nginx proxy-read/send-timeout 3600, idle-only: SSE /api/v1/stream and
   # /api/v1/sessions/<id>/events/stream. idleTimeout renders timeouts.request 0s.
   agents-orchestrator:
@@ -48,14 +51,14 @@ routes:
     rules:
       - matches: [{path: {type: PathPrefix, value: /api}}]
         backend: {service: agents-orchestrator, port: 80}
-    clientCIDRs: {deny: *denylist}
+    clientCIDRs: {deny: *denylist, allow: *lanallow}
     idleTimeout: 3600s
   agents-schedule:
     hostnames: *hosts
     rules:
       - matches: [{path: {type: PathPrefix, value: /schedules}}]
         backend: {service: agents-schedule-api, port: 80}
-    clientCIDRs: {deny: *denylist}
+    clientCIDRs: {deny: *denylist, allow: *lanallow}
   # SSE /taskboard/api/v1/stream is held open 71-122s: the chart's default 60s request
   # timeout would cut it. idleTimeout renders timeouts.request 0s.
   agents-taskboard:
@@ -63,32 +66,32 @@ routes:
     rules:
       - matches: [{path: {type: PathPrefix, value: /taskboard}}]
         backend: {service: agents-taskboard-web, port: 80}
-    clientCIDRs: {deny: *denylist}
+    clientCIDRs: {deny: *denylist, allow: *lanallow}
     idleTimeout: 3600s
   agents-usage:
     hostnames: *hosts
     rules:
       - matches: [{path: {type: PathPrefix, value: /usage}}]
         backend: {service: agents-usage, port: 80}
-    clientCIDRs: {deny: *denylist}
+    clientCIDRs: {deny: *denylist, allow: *lanallow}
   agents-vault:
     hostnames: *hosts
     rules:
       - matches: [{path: {type: PathPrefix, value: /vault}}]
         backend: {service: agents-vault-web, port: 80}
-    clientCIDRs: {deny: *denylist}
+    clientCIDRs: {deny: *denylist, allow: *lanallow}
   agents-web:
     hostnames: *hosts
     rules:
       - matches: [{path: {type: PathPrefix, value: /}}]
         backend: {service: agents-web, port: 8080}
-    clientCIDRs: {deny: *denylist}
+    clientCIDRs: {deny: *denylist, allow: *lanallow}
   agents-webhook-api:
     hostnames: *hosts
     rules:
       - matches: [{path: {type: PathPrefix, value: /webhooks/api}}]
         backend: {service: agents-webhook-api, port: 80}
-    clientCIDRs: {deny: *denylist}
+    clientCIDRs: {deny: *denylist, allow: *lanallow}
   # nginx proxy-body-size 6m, proxy-read/send-timeout 60; no denylist (webhook senders).
   agents-webhook-ingest:
     hostnames: *hosts
