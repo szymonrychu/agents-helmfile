@@ -1,14 +1,7 @@
-# Production-only ingress annotations (the local environment runs traefik). A null in a later layer
-# would render as an empty annotation, so they live in this layer instead of common.yaml.
-# This Ingress owns the agents-orchestrator-tls Certificate (the cert-manager annotations);
-# the agents-web and agents-webhook Ingresses share the Secret without them.
+# Production: no nginx Ingress. lab.szymonrichert.pl is served by Envoy Gateway (release
+# gateway-routes, S-201); the local environment keeps its traefik Ingress from common.yaml.
 ingress:
-  annotations:
-    cert-manager.io/cluster-issuer: letsencrypt-prod
-    kubernetes.io/tls-acme: "true"
-    # SSE streams stay open.
-    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
-    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+  enabled: false
 
 # Hosts whose links in chat messages count as chat links (S-181 questions gate; ORCH_CHAT_LINK_HOSTS).
 # Production only: the local environment has no chat (test_local_orchestrator_settings).
