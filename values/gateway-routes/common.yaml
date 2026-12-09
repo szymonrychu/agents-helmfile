@@ -1,18 +1,15 @@
 # One HTTPRoute per live Ingress on lab.szymonrichert.pl (S-201 Task 8), same name, path and
-# backend. Backends are the Service port `http`, which the oauth2-proxy admission controller
-# points at the sidecar, so SSO is unchanged. The nginx denylist-source-range (node IPs) gains
-# the pod CIDR 10.245.0.0/16: behind Envoy a pod arrives with its pod IP.
-routes:
-  agents-app-connector-admin:
-    hostnames: &hosts [lab.szymonrichert.pl]
-    rules:
-      - matches: [{path: {type: PathPrefix, value: /app/admin}}]
-        backend: {service: agents-app-connector-admin, port: 80}
-  agents-app-connector-device:
-    hostnames: *hosts
-    rules:
-      - matches: [{path: {type: PathPrefix, value: /app/v1/sketch}}]
-        backend: {service: agents-app-connector-app, port: 80}
+# backend. The nginx denylist-source-range (node IPs) gains the pod CIDR 10.245.0.0/16: behind
+# Envoy a pod arrives with its pod IP.
+#
+# S-201 Task 21 (owner decision 1488): one shared Envoy login for all of lab. The SSO routes
+# join sharedPolicies.lab-sso, one SecurityPolicy over all of them, so one login (one cookie
+# set, named after the policy UID) covers every path. The denylist moves into lab-sso: Envoy
+# counts one route-level SecurityPolicy per route. Backends stay on Service port `http`, which
+# the oauth2-proxy admission controller still points at the sidecar (it accepts the forwarded
+# bearer, SKIP_JWT_BEARER_TOKENS), until the annotations come off.
+sharedPolicies:
+  lab-sso:
     clientCIDRs:
       deny: &denylist
         - 192.168.1.26/32
@@ -21,6 +18,38 @@ routes:
         - 192.168.1.29/32
         - 192.168.1.65/32
         - 10.245.0.0/16
+    # oauth2-proxy parity: client and group of the sidecar (ALLOWED_GROUPS), and its
+    # api-routes ^/(api|history|...|app/admin)(/|$) answer 401, never a login redirect.
+    oidc:
+      client: agents-orchestrator
+      group: agents-orchestrator
+      cookieDomain: lab.szymonrichert.pl
+      passThroughAuthHeader: true
+      denyRedirectPaths:
+        - /api
+        - /history
+        - /schedules
+        - /taskboard
+        - /usage
+        - /vault
+        - /mindmap
+        - /matrix/api
+        - /webhooks/api
+        - /app/admin
+
+routes:
+  agents-app-connector-admin:
+    hostnames: &hosts [lab.szymonrichert.pl]
+    rules:
+      - matches: [{path: {type: PathPrefix, value: /app/admin}}]
+        backend: {service: agents-app-connector-admin, port: 80}
+    sharedPolicy: lab-sso
+  agents-app-connector-device:
+    hostnames: *hosts
+    rules:
+      - matches: [{path: {type: PathPrefix, value: /app/v1/sketch}}]
+        backend: {service: agents-app-connector-app, port: 80}
+    clientCIDRs: {deny: *denylist}
     rateLimit: {rps: 5}
     bodyLimit: 9Mi
   agents-history:
@@ -28,19 +57,19 @@ routes:
     rules:
       - matches: [{path: {type: PathPrefix, value: /history}}]
         backend: {service: agents-history, port: 80}
-    clientCIDRs: {deny: *denylist}
+    sharedPolicy: lab-sso
   agents-matrix-connector-api:
     hostnames: *hosts
     rules:
       - matches: [{path: {type: PathPrefix, value: /matrix/api}}]
         backend: {service: agents-matrix-connector-api, port: 8000}
-    clientCIDRs: {deny: *denylist}
+    sharedPolicy: lab-sso
   agents-mindmap:
     hostnames: *hosts
     rules:
       - matches: [{path: {type: PathPrefix, value: /mindmap}}]
         backend: {service: agents-mindmap-web, port: 80}
-    clientCIDRs: {deny: *denylist}
+    sharedPolicy: lab-sso
   # nginx proxy-read/send-timeout 3600, idle-only: SSE /api/v1/stream and
   # /api/v1/sessions/<id>/events/stream. idleTimeout renders timeouts.request 0s.
   agents-orchestrator:
@@ -48,14 +77,14 @@ routes:
     rules:
       - matches: [{path: {type: PathPrefix, value: /api}}]
         backend: {service: agents-orchestrator, port: 80}
-    clientCIDRs: {deny: *denylist}
+    sharedPolicy: lab-sso
     idleTimeout: 3600s
   agents-schedule:
     hostnames: *hosts
     rules:
       - matches: [{path: {type: PathPrefix, value: /schedules}}]
         backend: {service: agents-schedule-api, port: 80}
-    clientCIDRs: {deny: *denylist}
+    sharedPolicy: lab-sso
   # SSE /taskboard/api/v1/stream is held open 71-122s: the chart's default 60s request
   # timeout would cut it. idleTimeout renders timeouts.request 0s.
   agents-taskboard:
@@ -63,32 +92,32 @@ routes:
     rules:
       - matches: [{path: {type: PathPrefix, value: /taskboard}}]
         backend: {service: agents-taskboard-web, port: 80}
-    clientCIDRs: {deny: *denylist}
+    sharedPolicy: lab-sso
     idleTimeout: 3600s
   agents-usage:
     hostnames: *hosts
     rules:
       - matches: [{path: {type: PathPrefix, value: /usage}}]
         backend: {service: agents-usage, port: 80}
-    clientCIDRs: {deny: *denylist}
+    sharedPolicy: lab-sso
   agents-vault:
     hostnames: *hosts
     rules:
       - matches: [{path: {type: PathPrefix, value: /vault}}]
         backend: {service: agents-vault-web, port: 80}
-    clientCIDRs: {deny: *denylist}
+    sharedPolicy: lab-sso
   agents-web:
     hostnames: *hosts
     rules:
       - matches: [{path: {type: PathPrefix, value: /}}]
         backend: {service: agents-web, port: 8080}
-    clientCIDRs: {deny: *denylist}
+    sharedPolicy: lab-sso
   agents-webhook-api:
     hostnames: *hosts
     rules:
       - matches: [{path: {type: PathPrefix, value: /webhooks/api}}]
         backend: {service: agents-webhook-api, port: 80}
-    clientCIDRs: {deny: *denylist}
+    sharedPolicy: lab-sso
   # nginx proxy-body-size 6m, proxy-read/send-timeout 60; no denylist (webhook senders).
   agents-webhook-ingest:
     hostnames: *hosts

@@ -42,8 +42,21 @@ ROUTES = {
     "agents-webhook-api": ("/webhooks/api", "agents-webhook-api", 80),
     "agents-webhook-ingest": ("/webhook", "agents-webhook-ingest", 80),
 }
-# Live Ingresses without denylist-source-range.
-NO_DENYLIST = {"agents-app-connector-admin", "agents-webhook-ingest"}
+# Routes behind the shared login lab-sso (today: the oauth2-proxy sidecar).
+SSO = set(ROUTES) - {"agents-app-connector-device", "agents-webhook-ingest"}
+# Live sidecar OAUTH2_PROXY_API_ROUTES ^/(api|...|app/admin)(/|$): 401, never a login redirect.
+API_ROUTES = [
+    "/api",
+    "/history",
+    "/schedules",
+    "/taskboard",
+    "/usage",
+    "/vault",
+    "/mindmap",
+    "/matrix/api",
+    "/webhooks/api",
+    "/app/admin",
+]
 # Annotation parity beyond path and denylist: limit-rps, proxy-body-size, proxy-read/send-timeout.
 EXTRAS = {
     "agents-app-connector-device": {"rateLimit": {"rps": 5}, "bodyLimit": "9Mi"},
@@ -101,10 +114,18 @@ def test_one_route_per_live_ingress(routes):
         assert rule.get("timeout") == RULE_TIMEOUTS.get(name), name
 
 
-def test_denylist(routes):
+def test_denylist(routes, layered_values):
+    shared = layered_values("gateway-routes")["sharedPolicies"]["lab-sso"]
+    assert shared["clientCIDRs"] == {"deny": DENYLIST}
+    assert routes["agents-app-connector-device"]["clientCIDRs"] == {"deny": DENYLIST}
+    assert "clientCIDRs" not in routes["agents-webhook-ingest"]
+
+
+def test_sso_routes_share_lab_sso(routes):
     for name, route in routes.items():
-        expected = None if name in NO_DENYLIST else {"deny": DENYLIST}
-        assert route.get("clientCIDRs") == expected, name
+        assert route.get("sharedPolicy") == ("lab-sso" if name in SSO else None), name
+        if name in SSO:
+            assert "clientCIDRs" not in route, name
 
 
 def test_annotation_parity(routes):
@@ -153,13 +174,28 @@ def test_rendered_stream_idle_timeouts(rendered):
         assert policy["spec"]["timeout"] == {"http": {"streamIdleTimeout": "3600s"}}, name
 
 
-def test_rendered_denylist(rendered):
+def test_rendered_lab_sso(rendered):
     policies = {n: d for (k, n), d in rendered.items() if k == "SecurityPolicy"}
-    assert set(policies) == set(ROUTES) - NO_DENYLIST
-    for name, policy in policies.items():
-        authz = policy["spec"]["authorization"]
-        assert authz["defaultAction"] == "Allow", name
-        assert authz["rules"] == [
-            {"name": "deny-cidrs", "action": "Deny", "principal": {"clientCIDRs": DENYLIST}}
-        ], name
-        assert set(policy["spec"]) == {"targetRefs", "authorization"}, name
+    assert set(policies) == {"lab-sso", "agents-app-connector-device"}
+    spec = policies["lab-sso"]["spec"]
+    assert sorted(t["name"] for t in spec["targetRefs"]) == sorted(SSO)
+    oidc = spec["oidc"]
+    assert oidc["clientID"] == "agents-orchestrator"
+    assert oidc["clientSecret"] == {"name": "agents-orchestrator-oidc"}
+    assert oidc["cookieDomain"] == HOST
+    assert oidc["passThroughAuthHeader"] is True
+    assert [h["value"] for h in oidc["denyRedirect"]["headers"]] == API_ROUTES
+    authz = spec["authorization"]
+    assert authz["defaultAction"] == "Deny"
+    assert authz["rules"][0] == {
+        "name": "deny-cidrs",
+        "action": "Deny",
+        "principal": {"clientCIDRs": DENYLIST},
+    }
+    (claim,) = authz["rules"][1]["principal"]["jwt"]["claims"]
+    assert claim["values"] == ["agents-orchestrator"]
+    device = policies["agents-app-connector-device"]["spec"]
+    assert device["authorization"]["rules"] == [
+        {"name": "deny-cidrs", "action": "Deny", "principal": {"clientCIDRs": DENYLIST}}
+    ]
+    assert set(device) == {"targetRefs", "authorization"}
