@@ -131,10 +131,10 @@ env:
   # A big export needs minutes to ingest; user decision 2026-11-03 (T-26 D98), the orchestrator chart defaults are 30 and 60 s.
   ORCH_DISCARD_HOOK_READ_TIMEOUT_SECONDS: "300"
   ORCH_DISCARD_HOOK_PASS_BUDGET_SECONDS: "300"
-  # The oauth2-proxy sidecar (podAnnotations below) is the only way in: it reaches the api over
-  # 127.0.0.1, and so does `kubectl port-forward` (scripts/smoke.sh). Ingress and agent pods
-  # reach the api port only through the sidecar's SSO.
-  ORCH_ALLOWED_CIDRS: 127.0.0.1/32
+  # Envoy (SecurityPolicy lab-sso) reaches the api with its pod IP, 127.0.0.1 is `kubectl
+  # port-forward` (scripts/smoke.sh); raw/networkpolicies.pre.yaml narrows the pod CIDR to
+  # Envoy, so agent pods reach the api port only through the public host's SSO.
+  ORCH_ALLOWED_CIDRS: "127.0.0.1/32,10.245.0.0/16"
   ORCH_AGENT_IMAGES: harbor.szymonrichert.pl/containers/claude-code-wrapper:0.27.0
   # WebSocket upgrades must carry an Origin in this list: the UI origin (the ingress host over https).
   ORCH_ALLOWED_ORIGINS: https://lab.szymonrichert.pl
@@ -160,19 +160,10 @@ env:
   ORCH_INACTIVITY_HANDOFF_SECONDS: "300"
   ORCH_SESSION_REPLY_WINDOW_SECONDS: "86400"
 
-# Keycloak SSO via the oauth2-proxy admission webhook (same shape as the infrastructure
-# helmfile's searxng/comfyui). The agents-orchestrator-proxy Secret is created by the
-# infrastructure repo's terraform/keycloak. Annotations go on the api pod only: the
-# webhook rejects annotated pods whose first container has no ports (the other three).
-# The webhook gives the port name `http` to its sidecar: probe the api port by number.
+# Keycloak SSO is Envoy's (gateway-routes SecurityPolicy lab-sso, S-201 T21); the api pod has
+# no oauth2-proxy sidecar any more.
 components:
   api:
-    podAnnotations:
-      oauth2-proxy-admission/enable: "true"
-      oauth2-proxy-admission/redeem-url: "http://keycloak.authentication.svc.cluster.local/realms/master/protocol/openid-connect/token"
-      oauth2-proxy-admission/secret-name: agents-orchestrator-proxy
-      oauth2-proxy-admission/secret-namespace: agents
-      oauth2-proxy-admission/api-routes: "^/(api|history|schedules|taskboard|usage|vault|mindmap|matrix/api|webhooks/api|app/admin)(/|$)"
     livenessProbe:
       httpGet:
         path: /healthz

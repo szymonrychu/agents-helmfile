@@ -5,9 +5,8 @@
 # S-201 Task 21 (owner decision 1488): one shared Envoy login for all of lab. The SSO routes
 # join sharedPolicies.lab-sso, one SecurityPolicy over all of them, so one login (one cookie
 # set, named after the policy UID) covers every path. The denylist moves into lab-sso: Envoy
-# counts one route-level SecurityPolicy per route. Backends stay on Service port `http`, which
-# the oauth2-proxy admission controller still points at the sidecar (it accepts the forwarded
-# bearer, SKIP_JWT_BEARER_TOKENS), until the annotations come off.
+# counts one route-level SecurityPolicy per route. Backends are Service port `http`, the app
+# port itself now that the oauth2-proxy admission annotations are gone (no sidecar).
 sharedPolicies:
   lab-sso:
     clientCIDRs:
@@ -18,7 +17,7 @@ sharedPolicies:
         - 192.168.1.29/32
         - 192.168.1.65/32
         - 10.245.0.0/16
-    # oauth2-proxy parity: client and group of the sidecar (ALLOWED_GROUPS), and its
+    # oauth2-proxy parity: client and group of the former sidecar (ALLOWED_GROUPS), and its
     # api-routes ^/(api|history|...|app/admin)(/|$) answer 401, never a login redirect.
     oidc:
       client: agents-orchestrator

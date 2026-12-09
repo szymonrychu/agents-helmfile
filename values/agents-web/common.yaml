@@ -3,14 +3,6 @@ image:
   # Release tag X.Y.Z (git tag vX.Y.Z), never a sha7: Harbor retention prunes sha7 tags.
   tag: "5.19.0"
 
-# Same oauth2-proxy admission webhook identity as the orchestrator api pod.
-podAnnotations:
-  oauth2-proxy-admission/enable: "true"
-  oauth2-proxy-admission/redeem-url: "http://keycloak.authentication.svc.cluster.local/realms/master/protocol/openid-connect/token"
-  oauth2-proxy-admission/secret-name: agents-orchestrator-proxy
-  oauth2-proxy-admission/secret-namespace: agents
-  oauth2-proxy-admission/api-routes: "^/(api|history|schedules|taskboard|usage|vault|mindmap|matrix/api|webhooks/api|app/admin)(/|$)"
-
 # Served as /config.json: the UI reaches the orchestrator on the same origin under /api.
 backends:
   - id: orchestrator
