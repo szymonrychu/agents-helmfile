@@ -1,0 +1,7 @@
+# Production: no nginx Ingress. lab.szymonrichert.pl is served by Envoy Gateway (release
+# gateway-routes, S-201); the local environment keeps its traefik Ingress from common.yaml.
+ingress:
+  device:
+    enabled: false
+  admin:
+    enabled: false
