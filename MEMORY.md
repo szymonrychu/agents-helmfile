@@ -3,7 +3,6 @@
 Lessons that outlive a session. Newest first.
 
 - 2026-12-09: **S-298 pin: agents-orchestrator 16.17.1** (chart `0.1.0-main.d9a595e`). 16.17.1 carries the any-mcp onStart install retry fix (T-1361, agents-orchestrator PR #252): retries 3 times, then exits 2 so the pod restarts instead of staying Ready with no orchestrator tools.
-- 2026-12-08: **D6 (T-967): lab.szymonrichert.pl routes behind the oauth2-proxy admission sidecar are LAN-only.** `clientCIDRs.allow: [192.168.1.0/24]` (SecurityPolicy defaultAction Deny, deny-cidrs rule first) on the 11 sidecar-protected routes; agents-app-connector-device and agents-webhook-ingest are unchanged.
 - 2026-12-08: S-201 gateway-routes denylist pod CIDR is now Cilium's cluster-pool 10.245.0.0/16 (flannel's 10.244.0.0/16 is gone; the T8 entry naming 10.244.0.0/16 is superseded).
 - 2026-12-08: **S-292 pins (T-1333): claude-code-wrapper 0.26.0 to 0.27.0 (agentImage and ORCH_AGENT_IMAGES), ORCH_ANY_MCP_PLUGINS_REF v0.80.0 to v0.81.0, agents-orchestrator 16.16.2 to 16.17.0 (chart `0.1.0-main.d4b9295`), agents-taskboard 0.28.2 to 1.0.0 (chart `0.1.0-main.a71cdda`), agents-web 5.18.1 to 5.19.0 (chart `0.1.0-main.b9bd1fe`).** Chart shas are the tag commits (`git ls-remote --tags`); charts verified with `helm show chart`. tests/test_check_pins.py hardcoded pins updated. Not applied here.
 - 2026-12-08: **S-230 pin: agents-orchestrator 16.16.1 to 16.16.2** (chart `0.1.0-main.584846c`, tag v16.16.2 = 584846c). 16.16.2 carries the agents-orchestrator PR #249 hardening: approval_not_owner and the revoked_at migration 0081. tests/test_check_pins.py hardcoded pins updated. ORCH_ANY_MCP_PLUGINS_REF stays v0.80.0. Not applied here.
@@ -296,3 +295,4 @@ Lessons that outlive a session. Newest first.
 2026-12-06: postinstall must not call pre-commit install: hooks run through the pod's core.hooksPath dispatcher, which refuses it. Why: S-216.
 2026-12-06: S-252: the matrix connector entry was removed from delegateTokens in values/agents-taskboard/delegate-token.secrets.yaml (one entry left, the app-connector token) under user decision #1297 on T-1182; the connector's own secrets file went in PR #286.
 - 2026-12-07: **S-269 pin: `ORCH_ANY_MCP_PLUGINS_REF` v0.77.0 to v0.78.0** (any-mcp-tatara-plugins PR #113: spec_queue limits preset_id for MCP parity; tag v0.78.0 = 4ea1fbc). Not applied here.
+- 2026-12-09: D6 LAN allowlist reverted: clients via Cloudflare reach Envoy as CF edge IPs (clientIPDetection unset), so 192.168.1.0/24 allow denied the owner; any IP allowlist needs trusted CF client-IP detection first.

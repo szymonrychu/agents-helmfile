@@ -44,11 +44,6 @@ ROUTES = {
 }
 # Live Ingresses without denylist-source-range.
 NO_DENYLIST = {"agents-app-connector-admin", "agents-webhook-ingest"}
-# Backends behind the oauth2-proxy admission sidecar (pod annotation oauth2-proxy-admission/enable):
-# owner decision D6 (T-967) allows only the LAN to these. The device route (app-connector-app)
-# and the webhook ingest carry no sidecar and stay open to their callers.
-LAN = ["192.168.1.0/24"]
-OAUTH2_ROUTES = set(ROUTES) - {"agents-app-connector-device", "agents-webhook-ingest"}
 # Annotation parity beyond path and denylist: limit-rps, proxy-body-size, proxy-read/send-timeout.
 EXTRAS = {
     "agents-app-connector-device": {"rateLimit": {"rps": 5}, "bodyLimit": "9Mi"},
@@ -101,8 +96,6 @@ def test_one_route_per_live_ingress(routes):
 def test_denylist(routes):
     for name, route in routes.items():
         expected = None if name in NO_DENYLIST else {"deny": DENYLIST}
-        if name in OAUTH2_ROUTES:
-            expected = {**(expected or {}), "allow": LAN}
         assert route.get("clientCIDRs") == expected, name
 
 
@@ -156,18 +149,11 @@ def test_rendered_stream_idle_timeouts(rendered):
 
 def test_rendered_denylist(rendered):
     policies = {n: d for (k, n), d in rendered.items() if k == "SecurityPolicy"}
-    assert set(policies) == (set(ROUTES) - NO_DENYLIST) | OAUTH2_ROUTES
+    assert set(policies) == set(ROUTES) - NO_DENYLIST
     for name, policy in policies.items():
         authz = policy["spec"]["authorization"]
-        rules = []
-        if name not in NO_DENYLIST:
-            rules.append(
-                {"name": "deny-cidrs", "action": "Deny", "principal": {"clientCIDRs": DENYLIST}}
-            )
-        if name in OAUTH2_ROUTES:
-            rules.append(
-                {"name": "allow-cidrs", "action": "Allow", "principal": {"clientCIDRs": LAN}}
-            )
-        assert authz["defaultAction"] == ("Deny" if name in OAUTH2_ROUTES else "Allow"), name
-        assert authz["rules"] == rules, name
+        assert authz["defaultAction"] == "Allow", name
+        assert authz["rules"] == [
+            {"name": "deny-cidrs", "action": "Deny", "principal": {"clientCIDRs": DENYLIST}}
+        ], name
         assert set(policy["spec"]) == {"targetRefs", "authorization"}, name
