@@ -2,6 +2,7 @@
 
 Lessons that outlive a session. Newest first.
 
+- 2026-12-09: S-201 decision 1460: gateway-routes 0.1.1 to 0.3.0. The lab HTTPRoutes attach to Gateway public by `port: 443` instead of `sectionName: https-lab-szymonrichert-pl`, so they survive infrastructure edge-gateway 0.3.0 replacing the per-host HTTPS listeners with one `*.szymonrichert.pl` listener (which lets EG offer h2 and ends the SSE 6-connection cap on lab). Apply (`mise run apply`) before helmfile's edge-gateway 0.3.0 MR merges.
 - 2026-12-09: **S-298 pin: agents-orchestrator 16.17.1** (chart `0.1.0-main.d9a595e`). 16.17.1 carries the any-mcp onStart install retry fix (T-1361, agents-orchestrator PR #252): retries 3 times, then exits 2 so the pod restarts instead of staying Ready with no orchestrator tools.
 - 2026-12-08: S-201 gateway-routes denylist pod CIDR is now Cilium's cluster-pool 10.245.0.0/16 (flannel's 10.244.0.0/16 is gone; the T8 entry naming 10.244.0.0/16 is superseded).
 - 2026-12-08: **S-292 pins (T-1333): claude-code-wrapper 0.26.0 to 0.27.0 (agentImage and ORCH_AGENT_IMAGES), ORCH_ANY_MCP_PLUGINS_REF v0.80.0 to v0.81.0, agents-orchestrator 16.16.2 to 16.17.0 (chart `0.1.0-main.d4b9295`), agents-taskboard 0.28.2 to 1.0.0 (chart `0.1.0-main.a71cdda`), agents-web 5.18.1 to 5.19.0 (chart `0.1.0-main.b9bd1fe`).** Chart shas are the tag commits (`git ls-remote --tags`); charts verified with `helm show chart`. tests/test_check_pins.py hardcoded pins updated. Not applied here.
