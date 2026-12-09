@@ -22,8 +22,21 @@ ENVOY = {
     },
 }
 AGENTS_NS = {"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "agents"}}}
-# The oauth2-proxy sidecar port, Envoy's backend while the admission annotations stay on.
-SIDECAR = 4180
+# Source allowlists of the SSO apps: loopback (port-forward) plus the pod CIDR, as Envoy
+# reaches them with its pod IP; the NetworkPolicies narrow the pod CIDR to Envoy.
+ALLOWLISTS = {
+    "ORCH_ALLOWED_CIDRS",
+    "HISTORY_ALLOWED_CIDRS",
+    "SCHED_ALLOWED_CIDRS",
+    "TASKBOARD_ALLOWED_CIDRS",
+    "USAGE_ALLOWED_CIDRS",
+    "VAULT_ALLOWED_CIDRS",
+    "MINDMAP_ALLOWED_CIDRS",
+    "WEBHOOK_API_ALLOWED_CIDRS",
+    "APPCONN_ADMIN_ALLOWED_CIDRS",
+    "MATRIX_API_ALLOWED_CIDRS",
+}
+WIDENED = "127.0.0.1/32,10.245.0.0/16"
 # Deployments behind the lab-sso shared login (the 11 SSO HTTPRoute backends).
 SSO_PODS = {
     "agents-app-connector-admin",
@@ -42,8 +55,8 @@ OUTPUT_DIR = re.compile(r"^helmfile\.yaml-[0-9a-f]+-(?P<release>.+)$")
 
 
 @pytest.fixture(scope="module")
-def default_pods(repo_root, tmp_path_factory) -> dict[str, dict]:
-    """Deployment name -> pod template of `helmfile -e default template`."""
+def default_render(repo_root, tmp_path_factory) -> list[dict]:
+    """The documents of `helmfile -e default template`."""
     if shutil.which("helmfile") is None:
         pytest.fail("helmfile is not on PATH (run under `mise exec`/`mise run`)")
     out = tmp_path_factory.mktemp("default-render")
@@ -59,14 +72,22 @@ def default_pods(repo_root, tmp_path_factory) -> dict[str, dict]:
         env=env,
     )
     assert proc.returncode == 0, f"helmfile -e default template failed:\n{proc.stderr}"
-    pods = {}
+    docs = []
     for rel_dir in out.iterdir():
         assert OUTPUT_DIR.match(rel_dir.name), rel_dir.name
         for path in rel_dir.rglob("*.yaml"):
-            for doc in yaml.safe_load_all(path.read_text()):
-                if isinstance(doc, dict) and doc.get("kind") in ("Deployment", "StatefulSet"):
-                    pods[doc["metadata"]["name"]] = doc["spec"]["template"]
-    return pods
+            docs += [d for d in yaml.safe_load_all(path.read_text()) if isinstance(d, dict)]
+    return docs
+
+
+@pytest.fixture(scope="module")
+def default_pods(default_render) -> dict[str, dict]:
+    """Deployment name -> pod template of the default render."""
+    return {
+        d["metadata"]["name"]: d["spec"]["template"]
+        for d in default_render
+        if d.get("kind") in ("Deployment", "StatefulSet")
+    }
 
 
 @pytest.fixture(scope="module")
@@ -104,7 +125,7 @@ def test_networkpolicies_select_rendered_pods(policies, default_pods):
         }
         envoy_rule, *rest = policy["spec"]["ingress"]
         assert envoy_rule["from"] == [ENVOY], name
-        assert [p["port"] for p in envoy_rule["ports"]] == [ports["http"], SIDECAR], name
+        assert [p["port"] for p in envoy_rule["ports"]] == [ports["http"]], name
         others = sorted(port for port_name, port in ports.items() if port_name != "http")
         if others:
             (agents_rule,) = rest
@@ -113,3 +134,31 @@ def test_networkpolicies_select_rendered_pods(policies, default_pods):
         else:
             assert rest == [], name
     assert selected == SSO_PODS
+
+
+@pytest.mark.needs_sops_key
+def test_no_oauth2_proxy_sidecar(default_pods):
+    # Envoy (SecurityPolicy lab-sso) is the login now; the admission webhook must not inject.
+    annotated = {
+        pod
+        for pod, tpl in default_pods.items()
+        if any(
+            k.startswith("oauth2-proxy-admission/")
+            for k in tpl["metadata"].get("annotations") or {}
+        )
+    }
+    assert annotated == set()
+
+
+@pytest.mark.needs_sops_key
+def test_sso_allowlists_admit_the_pod_cidr(default_render):
+    found = {}
+    for doc in default_render:
+        if doc.get("kind") == "ConfigMap":
+            found |= {k: v for k, v in (doc.get("data") or {}).items() if k in ALLOWLISTS}
+        if doc.get("kind") in ("Deployment", "StatefulSet"):
+            for ctr in doc["spec"]["template"]["spec"]["containers"]:
+                found |= {
+                    e["name"]: e.get("value") for e in ctr.get("env", []) if e["name"] in ALLOWLISTS
+                }
+    assert found == dict.fromkeys(ALLOWLISTS, WIDENED)

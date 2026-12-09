@@ -2,9 +2,9 @@
 # Production only (local/raw/networkpolicies.yaml is the k3s twin with traefik). S-201 Task 21:
 # Envoy Gateway authenticates lab (SecurityPolicy lab-sso) and sets X-Forwarded-User/-Email, so
 # the user port of every SSO pod admits only the Envoy proxy pods; a pod in namespace agents
-# can no longer reach it and send identity headers itself. 4180 is the oauth2-proxy sidecar the
-# admission controller injects, Envoy's backend until the annotations come off. The other
-# ports (agents, services, ingest, admin listeners, bearer-gated) stay open to namespace agents.
+# can no longer reach it and send identity headers itself (the apps' source allowlists admit the
+# pod CIDR, as Envoy arrives with its pod IP). The other ports (agents, services, ingest and
+# admin listeners, bearer-gated) stay open to namespace agents.
 # Selectors are the pod template labels of the default render
 # (tests/test_networkpolicies.py: test_networkpolicies_select_rendered_pods). Cilium enforces
 # NetworkPolicy; kubelet probes come from the host and stay allowed.
@@ -34,8 +34,6 @@ spec:
       ports:
         - protocol: TCP
           port: 8000
-        - protocol: TCP
-          port: 4180
     - from:
         - namespaceSelector:
             matchLabels:
@@ -71,8 +69,6 @@ spec:
       ports:
         - protocol: TCP
           port: 8000
-        - protocol: TCP
-          port: 4180
     - from:
         - namespaceSelector:
             matchLabels:
@@ -108,8 +104,6 @@ spec:
       ports:
         - protocol: TCP
           port: 8000
-        - protocol: TCP
-          port: 4180
     - from:
         - namespaceSelector:
             matchLabels:
@@ -145,8 +139,6 @@ spec:
       ports:
         - protocol: TCP
           port: 8000
-        - protocol: TCP
-          port: 4180
     - from:
         - namespaceSelector:
             matchLabels:
@@ -180,8 +172,6 @@ spec:
       ports:
         - protocol: TCP
           port: 8000
-        - protocol: TCP
-          port: 4180
     - from:
         - namespaceSelector:
             matchLabels:
@@ -215,8 +205,6 @@ spec:
       ports:
         - protocol: TCP
           port: 8000
-        - protocol: TCP
-          port: 4180
     - from:
         - namespaceSelector:
             matchLabels:
@@ -250,8 +238,6 @@ spec:
       ports:
         - protocol: TCP
           port: 8000
-        - protocol: TCP
-          port: 4180
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -278,8 +264,6 @@ spec:
       ports:
         - protocol: TCP
           port: 8000
-        - protocol: TCP
-          port: 4180
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -306,8 +290,6 @@ spec:
       ports:
         - protocol: TCP
           port: 8080
-        - protocol: TCP
-          port: 4180
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -334,8 +316,6 @@ spec:
       ports:
         - protocol: TCP
           port: 8000
-        - protocol: TCP
-          port: 4180
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -361,5 +341,3 @@ spec:
       ports:
         - protocol: TCP
           port: 8080
-        - protocol: TCP
-          port: 4180

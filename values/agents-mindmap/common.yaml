@@ -47,19 +47,11 @@ embedder:
   enabled: true
   url: http://agents-embeddings.agents.svc
 
-# Only the oauth2-proxy sidecar (injected on the web pod from the oauth2Proxy annotations) reaches
-# the web api, over 127.0.0.1. Widening this bypasses SSO.
+# Envoy (SecurityPolicy lab-sso) reaches the web api with its pod IP, 127.0.0.1 is
+# `kubectl port-forward`; raw/networkpolicies.pre.yaml narrows the pod CIDR to Envoy.
 allowedCidrs:
   - 127.0.0.1/32
-
-# SSO on the web pod only; the service listener (orchestrator relay, bearer token) and the
-# notifier stay unannotated.
-oauth2Proxy:
-  enabled: true
-  redeemUrl: "http://keycloak.authentication.svc.cluster.local/realms/master/protocol/openid-connect/token"
-  secretName: agents-orchestrator-proxy
-  secretNamespace: agents
-  apiRoutes: "^/(api|history|schedules|taskboard|usage|vault|mindmap|matrix/api|webhooks/api|app/admin)(/|$)"
+  - 10.245.0.0/16
 
 # api-routes: path regex answered 401 instead of a login redirect, same value as every lab release.
 # Shares the lab host and its certificate with agents-orchestrator (agents-orchestrator-tls, owned

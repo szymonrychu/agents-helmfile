@@ -56,16 +56,14 @@ trustedProxies:
 env:
   WEBHOOK_BOT_LOGINS: ""
 
-# SSO (oauth2-proxy admission webhook) on the api pod only, as for agents-orchestrator; the
-# public ingest and the worker stay outside it.
+# Envoy (SecurityPolicy lab-sso) reaches the api with its pod IP, 127.0.0.1 is
+# `kubectl port-forward`; raw/networkpolicies.pre.yaml narrows the pod CIDR to Envoy.
+api:
+  allowedCidrs:
+    - 127.0.0.1/32
+    - 10.245.0.0/16
+
 components:
-  api:
-    podAnnotations:
-      oauth2-proxy-admission/enable: "true"
-      oauth2-proxy-admission/redeem-url: "http://keycloak.authentication.svc.cluster.local/realms/master/protocol/openid-connect/token"
-      oauth2-proxy-admission/secret-name: agents-orchestrator-proxy
-      oauth2-proxy-admission/secret-namespace: agents
-      oauth2-proxy-admission/api-routes: "^/(api|history|schedules|taskboard|usage|vault|mindmap|matrix/api|webhooks/api|app/admin)(/|$)"
   ingest:
     podAnnotations: {}
 

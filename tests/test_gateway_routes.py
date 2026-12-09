@@ -1,8 +1,8 @@
 """Envoy Gateway routes for lab.szymonrichert.pl (S-201 Task 8): parity with the live Ingresses.
 
 One HTTPRoute per Ingress of namespace agents (13 on 2026-12-06, all on lab.szymonrichert.pl),
-same path prefix and backend (the Service port `http`, which the oauth2-proxy admission
-controller points at the sidecar, so SSO is unchanged). The nginx denylist-source-range of the
+same path prefix and backend (the Service port `http`; since Task 21 the app port itself, with
+no oauth2-proxy sidecar). The nginx denylist-source-range of the
 node IPs becomes a SecurityPolicy deny rule, extended with the pod CIDR 10.245.0.0/16: behind
 Envoy a pod reaches the route with its pod IP, not the node IP nginx sees today.
 """
@@ -42,9 +42,9 @@ ROUTES = {
     "agents-webhook-api": ("/webhooks/api", "agents-webhook-api", 80),
     "agents-webhook-ingest": ("/webhook", "agents-webhook-ingest", 80),
 }
-# Routes behind the shared login lab-sso (today: the oauth2-proxy sidecar).
+# Routes behind the shared login lab-sso (formerly the oauth2-proxy sidecar).
 SSO = set(ROUTES) - {"agents-app-connector-device", "agents-webhook-ingest"}
-# Live sidecar OAUTH2_PROXY_API_ROUTES ^/(api|...|app/admin)(/|$): 401, never a login redirect.
+# The former sidecar OAUTH2_PROXY_API_ROUTES ^/(api|...|app/admin)(/|$): 401, never a login redirect.
 API_ROUTES = [
     "/api",
     "/history",

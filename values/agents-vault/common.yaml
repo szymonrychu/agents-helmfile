@@ -23,21 +23,11 @@ serviceListener:
     name: agents-vault-service-tokens
     key: tokens
 
-# Only the oauth2-proxy sidecar (podAnnotations below) reaches the web api, over 127.0.0.1.
-# Widening this bypasses SSO.
+# Envoy (SecurityPolicy lab-sso) reaches the web api with its pod IP, 127.0.0.1 is
+# `kubectl port-forward`; raw/networkpolicies.pre.yaml narrows the pod CIDR to Envoy.
 allowedCidrs:
   - 127.0.0.1/32
-
-# SSO (oauth2-proxy admission webhook) on the web pod only; the service listener (orchestrator,
-# bearer token) and the sweeper stay unannotated.
-components:
-  web:
-    podAnnotations:
-      oauth2-proxy-admission/enable: "true"
-      oauth2-proxy-admission/redeem-url: "http://keycloak.authentication.svc.cluster.local/realms/master/protocol/openid-connect/token"
-      oauth2-proxy-admission/secret-name: agents-orchestrator-proxy
-      oauth2-proxy-admission/secret-namespace: agents
-      oauth2-proxy-admission/api-routes: "^/(api|history|schedules|taskboard|usage|vault|mindmap|matrix/api|webhooks/api|app/admin)(/|$)"
+  - 10.245.0.0/16
 
 # Shares the lab host and its certificate with agents-orchestrator (agents-orchestrator-tls, owned
 # by that release's cert-manager annotation), so no cert-manager annotation here.
