@@ -56,7 +56,15 @@ RULE_TIMEOUTS = {"agents-webhook-ingest": "60s"}
 # (orchestrator /api/v1/stream, taskboard /taskboard/api/v1/stream) are bounded only by
 # streamIdleTimeout; else the chart default 60s.
 STREAMING = {name for name, extra in EXTRAS.items() if "idleTimeout" in extra}
-SECTION = "https-lab-szymonrichert-pl"
+# gateway-routes >= 0.3.0 attaches by port 443, not sectionName https-<host>: the route
+# survives edge-gateway replacing its per-host HTTPS listeners with one wildcard listener.
+PARENT_REF = {
+    "group": "gateway.networking.k8s.io",
+    "kind": "Gateway",
+    "name": "public",
+    "namespace": "envoy-gateway-system",
+    "port": 443,
+}
 
 
 @pytest.fixture(scope="module")
@@ -130,9 +138,7 @@ def test_rendered_routes(rendered):
     assert set(httproutes) == set(ROUTES)
     for name, (path, service, port) in ROUTES.items():
         spec = httproutes[name]["spec"]
-        assert [(p["name"], p["sectionName"]) for p in spec["parentRefs"]] == [
-            ("public", SECTION)
-        ], name
+        assert spec["parentRefs"] == [PARENT_REF], name
         assert spec["hostnames"] == [HOST]
         (rule,) = spec["rules"]
         assert rule["matches"] == [{"path": {"type": "PathPrefix", "value": path}}]
