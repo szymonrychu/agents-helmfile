@@ -2,7 +2,7 @@
 # the cluster policy rewrites ghcr.io images to Harbor proxy-ghcr (regcred from values/common.yaml).
 image:
   repository: ghcr.io/szymonrychu/any-sdd
-  tag: "0.1.2"
+  tag: "0.2.1"
 
 replicaCount: 1
 insecure: false
