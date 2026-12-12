@@ -2,6 +2,7 @@
 
 Lessons that outlive a session. Newest first.
 
+- 2026-12-12: **S-302 pin: agents-orchestrator 16.18.2** (chart `0.1.0-main.5a67d5e`, tag v16.18.2 at 5a67d5e). 16.18.2 fixes the withdraw value scope (agents-orchestrator PR #256); S-305 will stack 16.18.3 on top.
 - 2026-12-12: **S-305 pin: agents-orchestrator 16.18.1** (chart `0.1.0-main.18a7fb6`, tag v16.18.1 at 18a7fb6). 16.18.1 adds the onStart any-mcp guard: on-start.sh exits 2 on any failure and checks the any-mcp binary, the hook denies on error, and the reconciler marks the agent bootstrap_failed after 2 onStart restarts (agents-orchestrator PR #254).
 - 2026-12-12: **S-302 pin: agents-orchestrator 16.18.0** (chart `0.1.0-main.0f5bdfe`, tag v16.18.0 at 0f5bdfe) and ORCH_ANY_MCP_PLUGINS_REF v0.81.0 to v0.82.0 (any-mcp-tatara-plugins a82e7a8).
 - 2026-12-12: **S-301 pin: agents-orchestrator 16.17.2** (chart `0.1.0-main.327ee1a`, merge commit 327ee1a on agents-orchestrator main). 16.17.2 allows volume claims while a release save runs.
