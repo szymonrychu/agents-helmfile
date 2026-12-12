@@ -51,6 +51,7 @@ config:
       # stay on default_tenant (any-rag internal/auth/auth.go Verifier.Select, v0.10.0 line 224).
       - access:
           admins:
+            - rag-agents
             - rag-users
           rules:
             - collection: '*'
