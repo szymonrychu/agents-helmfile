@@ -1,4 +1,4 @@
-"""Deploy only semver-tagged images: every harbor containers image the helmfile deploys is X.Y.Z.
+"""Deploy only semver-tagged images: every harbor containers and ghcr.io/szymonrychu image the helmfile deploys is X.Y.Z.
 
 Harbor retention prunes sha7 tags within hours (incidents 2026-10-28 and 2026-10-31), so a sha7
 pin stops pulling; the X.Y.Z tags a component's main build releases survive retention. A mapping
@@ -13,8 +13,10 @@ import pytest
 pytestmark = pytest.mark.critical
 
 
-PREFIX = "harbor.szymonrichert.pl/containers/"
-IMAGE_REF = re.compile(r"harbor\.szymonrichert\.pl/containers/[^:\s]+:(\S+)")
+PREFIXES = ("harbor.szymonrichert.pl/containers/", "ghcr.io/szymonrychu/")
+IMAGE_REF = re.compile(
+    r"(?:harbor\.szymonrichert\.pl/containers|ghcr\.io/szymonrychu)/[^:\s]+:(\S+)"
+)
 SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
 COMPONENTS = (
     "agents-orchestrator",
@@ -28,6 +30,7 @@ COMPONENTS = (
     "agents-app-connector",
     "agents-vault",
     "agents-mindmap",
+    "any-sdd",
 )
 # Every installed release of helmfile.yaml.gotmpl; test_every_installed_release_is_guarded keeps
 # this list equal to what `helmfile build` renders.
@@ -43,6 +46,7 @@ RELEASES = (
     "agents-app-connector-db",
     "agents-vault-db",
     "agents-mindmap-db",
+    "any-sdd-db",
     "agents-history-db",
     "agents-webhook",
     "agents-schedule",
@@ -52,6 +56,7 @@ RELEASES = (
     "agents-history",
     "agents-vault",
     "agents-mindmap",
+    "any-sdd",
     "agents-matrix-connector",
     "agents-web",
     "agents-embeddings",
@@ -79,7 +84,7 @@ def _image_refs(node, path="") -> list[tuple[str, str | None]]:
     refs: list[tuple[str, str | None]] = []
     if isinstance(node, dict):
         repo = node.get("repository")
-        if isinstance(repo, str) and repo.startswith(PREFIX):
+        if isinstance(repo, str) and repo.startswith(PREFIXES):
             tag = node.get("tag")
             refs.append((f"{path}.repository", None if tag is None else str(tag)))
         for key, val in node.items():
