@@ -45,7 +45,7 @@ def test_any_rag_tenants(layered_values):
     # rag-users is granted too, so the owner can select the agents tenant.
     assert agents["groups"] == ["rag-agents", "rag-users"]
     assert agents["access"] == {
-        "admins": ["rag-users"],
+        "admins": ["rag-agents", "rag-users"],
         "rules": [
             {
                 "collection": "*",
