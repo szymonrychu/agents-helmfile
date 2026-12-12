@@ -1,0 +1,29 @@
+backups:
+  enabled: false
+cluster:
+  enablePDB: false
+  imageName: harbor.szymonrichert.pl/proxy-ghcr/cloudnative-pg/postgresql:16
+  imagePullSecrets:
+    - name: regcred
+  initdb:
+    database: anyrag
+    owner: anyrag
+    postInitApplicationSQL:
+      - CREATE EXTENSION IF NOT EXISTS vector;
+  instances: 1
+  monitoring:
+    enabled: true
+    podMonitor:
+      enabled: true
+  resources:
+    limits:
+      cpu: 500m
+      memory: 512Mi
+    requests:
+      cpu: 100m
+      memory: 256Mi
+  storage:
+    size: 5Gi
+    storageClass: rook-ceph
+version:
+  postgresql: "16"

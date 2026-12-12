@@ -245,7 +245,9 @@ if [[ ! -z "${RELEASE_NAME}" ]] && [[ ! -z "${RELEASE_NAMESPACE}" ]]; then
     fi
 fi
 printf "Running hook globally during '%s'\n" "${EVENT_NAME}"
-if [[ -d "${CURRENT_PWD}/raw" ]]; then
+# The global raw/ files belong to namespace agents (their objects name it); the any-rag releases
+# of namespace rag (S-369) must not apply them, kubectl refuses a mismatching namespace.
+if [[ -d "${CURRENT_PWD}/raw" ]] && [[ "${RELEASE_NAMESPACE}" == "agents" ]]; then
     printf "Searching for files to apply!\n"
     apply_dir "${CURRENT_PWD}/raw" "*.${SEARCH_SUFF}.yaml" plain
     apply_dir "${CURRENT_PWD}/raw" "*.${SEARCH_SUFF}.secrets.yaml" secrets
