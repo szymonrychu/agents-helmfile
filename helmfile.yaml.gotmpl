@@ -174,6 +174,18 @@ releases:
       application: agents-history
     <<: *default
 
+  - name: any-sdd-db
+    namespace: agents
+    condition: anySdd.enabled
+    chart: cnpg/cluster
+    version: 0.9.0
+    force: false
+    timeout: 600
+    labels:
+      purpose: agents
+      application: any-sdd
+    <<: *default
+
   - name: agents-taskboard-db
     namespace: agents
     chart: cnpg/cluster
@@ -312,6 +324,21 @@ releases:
     labels:
       purpose: agents
       application: agents-history
+    <<: *default
+
+  # Spec store (S-370): image and chart are the same X.Y.Z release of szymonrychu/any-sdd, pulled
+  # through the Harbor proxy-ghcr cache. Served on its own host sdd.szymonrichert.pl (route any-sdd).
+  - name: any-sdd
+    namespace: agents
+    condition: anySdd.enabled
+    chart: oci://harbor.szymonrichert.pl/proxy-ghcr/szymonrychu/charts/any-sdd
+    version: 0.1.2
+    timeout: 600
+    needs:
+      - agents/any-sdd-db
+    labels:
+      purpose: agents
+      application: any-sdd
     <<: *default
 
   - name: agents-vault

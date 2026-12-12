@@ -26,6 +26,8 @@ DENYLIST = [
     "192.168.1.65/32",
     "10.245.0.0/16",
 ]
+# Routes on their own host (app-level auth, no lab path): route: (host, backend, port, bodyLimit)
+OWN_HOST = {"any-sdd": ("sdd.szymonrichert.pl", "any-sdd", 8080, "8Mi")}
 # route (= live Ingress name): (path prefix, Service, port number of Service port `http`)
 ROUTES = {
     "agents-app-connector-admin": ("/app/admin", "agents-app-connector-admin", 80),
@@ -44,6 +46,7 @@ ROUTES = {
 }
 # Routes behind the shared login lab-sso (formerly the oauth2-proxy sidecar).
 SSO = set(ROUTES) - {"agents-app-connector-device", "agents-webhook-ingest"}
+ALL_ROUTES = set(ROUTES) | set(OWN_HOST)
 # The former sidecar OAUTH2_PROXY_API_ROUTES ^/(api|...|app/admin)(/|$): 401, never a login redirect.
 API_ROUTES = [
     "/api",
@@ -63,6 +66,7 @@ EXTRAS = {
     "agents-orchestrator": {"idleTimeout": "3600s"},
     "agents-taskboard": {"idleTimeout": "3600s"},
     "agents-webhook-ingest": {"bodyLimit": "6Mi"},
+    "any-sdd": {"bodyLimit": "8Mi"},
 }
 RULE_TIMEOUTS = {"agents-webhook-ingest": "60s"}
 # Rendered timeouts.request: 0s (disabled) on idleTimeout routes, whose SSE streams
@@ -103,7 +107,7 @@ def test_release_declared(release, repo_root):
 
 
 def test_one_route_per_live_ingress(routes):
-    assert set(routes) == set(ROUTES)
+    assert set(routes) == ALL_ROUTES
     for name, (path, service, port) in ROUTES.items():
         route = routes[name]
         assert route["hostnames"] == [HOST], name
@@ -112,6 +116,16 @@ def test_one_route_per_live_ingress(routes):
         assert rule["matches"] == [{"path": {"type": "PathPrefix", "value": path}}], name
         assert rule["backend"] == {"service": service, "port": port}, name
         assert rule.get("timeout") == RULE_TIMEOUTS.get(name), name
+
+
+def test_own_host_route(routes):
+    for name, (host, service, port, _) in OWN_HOST.items():
+        route = routes[name]
+        assert route["hostnames"] == [host], name
+        (rule,) = route["rules"]
+        assert rule["matches"] == [{"path": {"type": "PathPrefix", "value": "/"}}], name
+        assert rule["backend"] == {"service": service, "port": port}, name
+        assert "sharedPolicy" not in route, name
 
 
 def test_denylist(routes, layered_values):
@@ -156,7 +170,11 @@ def rendered(release, layered_values, tmp_path_factory):
 
 def test_rendered_routes(rendered):
     httproutes = {n: d for (k, n), d in rendered.items() if k == "HTTPRoute"}
-    assert set(httproutes) == set(ROUTES)
+    assert set(httproutes) == ALL_ROUTES
+    for name, (host, service, port, _) in OWN_HOST.items():
+        assert httproutes[name]["spec"]["hostnames"] == [host], name
+        (rule,) = httproutes[name]["spec"]["rules"]
+        assert rule["backendRefs"] == [{"name": service, "port": port}], name
     for name, (path, service, port) in ROUTES.items():
         spec = httproutes[name]["spec"]
         assert spec["parentRefs"] == [PARENT_REF], name

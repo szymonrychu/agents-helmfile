@@ -36,6 +36,7 @@ TB_ORCH_FILE="values/agents-orchestrator/taskboard-token.secrets.yaml"
 HIS_TOKENS_FILE="values/agents-history/raw/service-tokens.agents-history.pre.secrets.yaml"
 HIS_ORCH_FILE="values/agents-orchestrator/history-token.secrets.yaml"
 HIS_INGEST_FILE="values/agents-history/raw/ingest-token.agents-history.pre.secrets.yaml"
+ANY_SDD_UI_FILE="values/any-sdd/raw/ui-session.any-sdd.pre.secrets.yaml"
 APP_FILE="values/agents-app-connector/default.secrets.yaml"
 APP_HASH_FILE="values/agents-orchestrator/service-token-agents-app-connector.secrets.yaml"
 VLT_FILE="values/agents-vault/default.secrets.yaml"
@@ -315,6 +316,17 @@ bootstrap_history_ingest_token() {
     encrypt_to "$HIS_INGEST_FILE"
 }
 
+# bootstrap_any_sdd_ui_key: one raw Secret any-sdd-ui (key session-key) holding the key that signs
+# the any-sdd web UI session cookies (at least 32 characters; 64 hex here), applied by the any-sdd
+# release hook. Never rotates: a new key logs every browser session out.
+bootstrap_any_sdd_ui_key() {
+  [[ -e "$ANY_SDD_UI_FILE" ]] && return 0
+  KEY="$(openssl rand -hex 32)" jq -n '{
+      apiVersion: "v1", kind: "Secret", metadata: {name: "any-sdd-ui"},
+      type: "Opaque", stringData: {"session-key": $ENV.KEY}}' |
+    encrypt_to "$ANY_SDD_UI_FILE"
+}
+
 # bootstrap_vault_token: both files or neither. The token the orchestrator sends to the vault
 # service listener: the raw Secret agents-vault-service-tokens (key tokens, applied by the
 # agents-vault release hook) and the orchestrator's copy (vault.token, stage 2). Generated
@@ -392,4 +404,5 @@ bootstrap_service_token agents-app-connector "$APP_FILE" "$APP_HASH_FILE"
 bootstrap_service_token agents-vault "$VLT_FILE" "$VLT_HASH_FILE"
 bootstrap_vault_token
 bootstrap_mindmap
+bootstrap_any_sdd_ui_key
 echo "secrets bootstrap done (existing files left untouched)" >&2

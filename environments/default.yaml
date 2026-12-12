@@ -11,3 +11,5 @@ matrixConnector:
   enabled: true
 gatewayRoutes:
   enabled: true
+anySdd:
+  enabled: true
