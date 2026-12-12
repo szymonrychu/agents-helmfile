@@ -63,3 +63,12 @@ def test_any_rag_keeps_embedder_and_secrets_by_reference(layered_values):
     assert set(values["secretEnv"]) == {"databaseUrl", "uiSessionKey"}
     for ref in values["secretEnv"].values():
         assert set(ref) == {"secretName", "key"}
+
+
+def test_any_rag_deployment_patched_with_regcred(releases):
+    patches = releases["any-rag"]["strategicMergePatches"]
+    deploy = [
+        p for p in patches if p["kind"] == "Deployment" and p["metadata"]["name"] == "any-rag"
+    ]
+    assert len(deploy) == 1
+    assert deploy[0]["spec"]["template"]["spec"]["imagePullSecrets"] == [{"name": "regcred"}]

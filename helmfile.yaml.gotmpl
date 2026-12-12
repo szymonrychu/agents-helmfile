@@ -459,6 +459,18 @@ releases:
     #{{ if eq .Environment.Name "local" }}
     - '{{ requiredEnv "AGENTS_LOCAL_STATE_DIR" }}/values/{{`{{ .Release.Name }}`}}.yaml'
     #{{ end }}
+    # The chart has no imagePullSecrets value; the live release carried it via a post-render patch
+    # (Harbor proxy rewrite needs regcred, present in namespace rag).
+    strategicMergePatches:
+    - apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: any-rag
+      spec:
+        template:
+          spec:
+            imagePullSecrets:
+            - name: regcred
 
   - name: routes-rag
     namespace: rag
