@@ -83,7 +83,7 @@ releases:
   - name: agents-orchestrator
     namespace: agents
     chart: oci://harbor.szymonrichert.pl/charts/agents-orchestrator
-    version: 0.1.0-main.7e96362
+    version: 0.1.0-main.464ae1a
     timeout: 600
     needs:
       - agents/agents-orchestrator-db
@@ -251,7 +251,7 @@ releases:
     namespace: agents
     condition: schedule.enabled
     chart: oci://harbor.szymonrichert.pl/charts/agents-schedule
-    version: 0.1.0-main.a14d964
+    version: 0.1.0-main.3f41915
     timeout: 600
     needs:
       - agents/agents-schedule-db
