@@ -13,3 +13,5 @@ gatewayRoutes:
   enabled: true
 anySdd:
   enabled: true
+rag:
+  enabled: true

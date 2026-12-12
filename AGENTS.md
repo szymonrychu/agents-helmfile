@@ -9,6 +9,7 @@ Run `mise run test`, `mise run lint` and `mise run fmt` from this directory.
 - Releases: `agents-orchestrator-db` (CNPG), `agents-orchestrator`, `agents-webhook-db`, `agents-webhook`,
   `agents-usage-db`, `agents-usage`, `agents-taskboard-db`, `agents-taskboard`, `agents-history-db`, `agents-history`, `agents-vault-db`, `agents-vault`, `agents-mindmap-db`, `agents-mindmap`, `any-sdd-db`, `any-sdd` (spec store on its own host sdd.szymonrichert.pl, flag `anySdd.enabled`, session key from `bootstrap-secrets.sh`), `agents-web`, and `gateway-routes` (HTTPRoutes, SecurityPolicies and BackendTrafficPolicies for Envoy Gateway). The orchestrator's Secrets are `agents-orchestrator-claude`, `-master-key`, `-services`,
   `-proxy` (SSO, from terraform) and `-tls` (cert-manager); its values live in `values/agents-orchestrator/`.
+- Namespace `rag` (S-369): `any-rag-database`, `any-rag` (chart through Harbor proxy-ghcr, no `values/common.yaml`: its schema rejects `global`/`imagePullSecrets`) and `routes-rag`, gated by `rag.enabled`. `.hook.sh` skips the global `raw/` files for namespace rag. any-rag tenants live in `values/any-rag/common.yaml`.
 - The orchestrator's unit is a session (`/api/v1/sessions`, label `agents.szymonrichert.pl/session`).
 - Cutover: the retired app release is declared with `installed: false`, the new database imports the old one, and
   the old database release stays declared, hibernated, as the rollback point (README, "Cutover to
