@@ -31,6 +31,7 @@ COMPONENTS = (
     "agents-vault",
     "agents-mindmap",
     "any-sdd",
+    "any-rag",
 )
 # Every installed release of helmfile.yaml.gotmpl; test_every_installed_release_is_guarded keeps
 # this list equal to what `helmfile build` renders.

@@ -47,11 +47,9 @@ config:
         groups:
           - rag-mtg
         name: mtg
-      - name: agents
-        groups:
-          - rag-agents
-          - rag-users
-        access:
+      # rag-users is listed so the owner gets the tenant picker; headerless rag-users clients
+      # stay on default_tenant (any-rag internal/auth/auth.go Verifier.Select, v0.10.0 line 224).
+      - access:
           admins:
             - rag-users
           rules:
@@ -63,8 +61,15 @@ config:
               write:
                 - rag-agents
                 - rag-users
+        groups:
+          - rag-agents
+          - rag-users
+        name: agents
 database:
   driver: postgres
+image:
+  repository: ghcr.io/szymonrychu/any-rag
+  tag: "0.10.0"
 ingress:
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
