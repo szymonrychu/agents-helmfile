@@ -2,6 +2,7 @@
 
 Lessons that outlive a session. Newest first.
 
+- 2026-12-12: **S-305 pin: agents-orchestrator 16.18.1** (chart `0.1.0-main.18a7fb6`, tag v16.18.1 at 18a7fb6). 16.18.1 adds the onStart any-mcp guard: on-start.sh exits 2 on any failure and checks the any-mcp binary, the hook denies on error, and the reconciler marks the agent bootstrap_failed after 2 onStart restarts (agents-orchestrator PR #254).
 - 2026-12-12: **S-302 pin: agents-orchestrator 16.18.0** (chart `0.1.0-main.0f5bdfe`, tag v16.18.0 at 0f5bdfe) and ORCH_ANY_MCP_PLUGINS_REF v0.81.0 to v0.82.0 (any-mcp-tatara-plugins a82e7a8).
 - 2026-12-12: **S-301 pin: agents-orchestrator 16.17.2** (chart `0.1.0-main.327ee1a`, merge commit 327ee1a on agents-orchestrator main). 16.17.2 allows volume claims while a release save runs.
 - 2026-12-09: S-201 decision 1460: gateway-routes 0.1.1 to 0.3.0. The lab HTTPRoutes attach to Gateway public by `port: 443` instead of `sectionName: https-lab-szymonrichert-pl`, so they survive infrastructure edge-gateway 0.3.0 replacing the per-host HTTPS listeners with one `*.szymonrichert.pl` listener (which lets EG offer h2 and ends the SSE 6-connection cap on lab). Apply (`mise run apply`) before helmfile's edge-gateway 0.3.0 MR merges.
