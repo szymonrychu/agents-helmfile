@@ -89,7 +89,6 @@ def release_values(tokens: Mapping[str, str], profiles: frozenset[str], http_por
     hashes = {
         "agents-vault": _sha256(t["svc_vault"]),
         "agents-taskboard": _sha256(t["svc_taskboard"]),
-        "agents-mindmap": _sha256(t["svc_mindmap"]),
         "agents-usage": _sha256(t["svc_usage"]),
     }
     admin = {"history": {"token": t["up_history"]}}

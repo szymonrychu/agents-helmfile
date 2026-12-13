@@ -89,7 +89,6 @@ def test_token_pairs_wire_consistently(tmp_path):
     for rel in (
         "agents-vault",
         "agents-taskboard",
-        "agents-mindmap",
         "agents-usage",
         "agents-webhook",
         "agents-schedule",
@@ -97,8 +96,8 @@ def test_token_pairs_wire_consistently(tmp_path):
     ):
         raw = t["svc_" + rel.removeprefix("agents-").replace("-", "_")]
         assert hashes[rel] == hashlib.sha256(raw.encode()).hexdigest()
-        if rel != "agents-mindmap":
-            assert values(tmp_path, rel)["orchestrator"]["token"] == raw
+        assert values(tmp_path, rel)["orchestrator"]["token"] == raw
+    assert "agents-mindmap" not in hashes
     assert s["agents-mindmap-orchestrator-token"]["stringData"]["token"] == t["svc_mindmap"]
     # orchestrator upstream tokens are lines of the matching Secret
     assert orch["usage"]["token"] in lines(s["agents-usage-service-tokens"], "tokens")

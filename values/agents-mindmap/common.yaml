@@ -16,22 +16,20 @@ postgres:
 # sender and one verifier (secrets invariant 9).
 #
 # Toward the orchestrator service port (8002 takes bearer service tokens; 8000 answers 403 from its
-# CIDR allowlist). The orchestrator holds its sha256 (service-token-agents-mindmap.secrets.yaml).
+# CIDR allowlist).
 orchestrator:
   url: http://agents-orchestrator-services:8002
   tokenSecret:
     name: agents-mindmap-orchestrator-token
     key: token
 
-# The bearer the service listener verifies: the orchestrator's mindmap relay sends it (its copy,
-# values/agents-orchestrator/mindmap-token.secrets.yaml, is wired together with the relay URL).
+# The bearer the service listener verifies. The orchestrator no longer relays to mindmap (S-369).
 relayTokenSecret:
   name: agents-mindmap-relay-token
   key: token
 
 # The notifier posts task changes to the taskboard delegate listener (port 8003, in-cluster only,
-# no ingress); the taskboard holds the same value as mindmapTokens and accepts it on the
-# external-changes route only. No mindmap delegate listener: it has no caller in this epic.
+# no ingress). No mindmap delegate listener: it has no caller in this epic.
 taskboard:
   url: http://agents-taskboard-delegate:8003
   tokenSecret:
