@@ -174,17 +174,11 @@ releases:
       application: agents-history
     <<: *default
 
+  # Retired (S-397): sdd.szymonrichert.pl is served from namespace rag. Apply uninstalls it.
   - name: any-sdd-db
     namespace: agents
-    condition: anySdd.enabled
     chart: cnpg/cluster
-    version: 0.9.0
-    force: false
-    timeout: 600
-    labels:
-      purpose: agents
-      application: any-sdd
-    <<: *default
+    installed: false
 
   - name: agents-taskboard-db
     namespace: agents
@@ -325,20 +319,11 @@ releases:
       application: agents-history
     <<: *default
 
-  # Spec store (S-370): image and chart are the same X.Y.Z release of szymonrychu/any-sdd, pulled
-  # through the Harbor proxy-ghcr cache. Served on its own host sdd.szymonrichert.pl (route any-sdd).
+  # Retired (S-397): sdd.szymonrichert.pl is served from namespace rag. Apply uninstalls it.
   - name: any-sdd
     namespace: agents
-    condition: anySdd.enabled
     chart: oci://harbor.szymonrichert.pl/proxy-ghcr/szymonrychu/charts/any-sdd
-    version: 0.2.1
-    timeout: 600
-    needs:
-      - agents/any-sdd-db
-    labels:
-      purpose: agents
-      application: any-sdd
-    <<: *default
+    installed: false
 
   - name: agents-vault
     namespace: agents

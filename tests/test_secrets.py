@@ -71,9 +71,6 @@ VLT_DB = "values/agents-vault-db/default.secrets.yaml"
 # Every file the vault bootstraps write; the sandboxes of the other tests pre-create them all.
 VAULT_FILES = (VLT, VLT_HASH, VLT_TOKENS, VLT_ORCH)
 MM_DB = "values/agents-mindmap-db/default.secrets.yaml"
-ANY_SDD_DB = "values/any-sdd-db/default.secrets.yaml"
-ANY_SDD_UI = "values/any-sdd/raw/ui-session.any-sdd.pre.secrets.yaml"
-ANY_SDD_FILES = (ANY_SDD_UI,)
 SECRET_VARS = ("token", "master", "access", "secret", "plain", "value")
 
 
@@ -118,8 +115,6 @@ def _load(rel: str) -> dict:
         (VLT_TOKENS, SECRET_KEYS),
         (MM_DB, {"backups.s3.accessKey", "backups.s3.secretKey"}),
         (VLT_DB, {"backups.s3.accessKey", "backups.s3.secretKey"}),
-        (ANY_SDD_DB, {"backups.s3.accessKey", "backups.s3.secretKey"}),
-        (ANY_SDD_UI, (SECRET_KEYS - {"stringData.tokens"}) | {"stringData.session-key"}),
         (HIS_INGEST, (SECRET_KEYS - {"stringData.tokens"}) | {"stringData.token"}),
         (ADMIN_WH, SECRET_KEYS),
         (ADMIN_SCH, SECRET_KEYS),
@@ -199,7 +194,6 @@ def test_script_does_not_overwrite_existing(tmp_path):
         *HISTORY_FILES,
         *APP_FILES,
         *VAULT_FILES,
-        *ANY_SDD_FILES,
     ):
         p = tmp_path / rel
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -223,7 +217,6 @@ def test_script_does_not_overwrite_existing(tmp_path):
         *HISTORY_FILES,
         *APP_FILES,
         *VAULT_FILES,
-        *ANY_SDD_FILES,
     ):
         assert (tmp_path / rel).read_text() == "sentinel: keep\n"
     assert not (tmp_path / "calls").exists(), "touched kubectl/sops/openssl despite existing files"
@@ -277,7 +270,6 @@ def test_webhook_secrets_never_rotate(tmp_path):
         *HISTORY_FILES,
         *APP_FILES,
         *VAULT_FILES,
-        *ANY_SDD_FILES,
     ):
         p = tmp_path / rel
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -334,7 +326,6 @@ def test_webhook_bootstrap_writes_no_sources(tmp_path):
         *HISTORY_FILES,
         *APP_FILES,
         *VAULT_FILES,
-        *ANY_SDD_FILES,
     ):
         p = tmp_path / rel
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -406,7 +397,6 @@ def _schedule_sandbox(tmp_path: Path) -> Path:
         *HISTORY_FILES,
         *APP_FILES,
         *VAULT_FILES,
-        *ANY_SDD_FILES,
     ):
         p = tmp_path / rel
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -960,34 +950,6 @@ def test_taskboard_usage_token_not_printed(tmp_path):
         for stream in (r.stdout, r.stderr):
             assert token not in stream, f"{name}: the usage token was printed"
             assert EXISTING_USAGE_LINE not in stream
-
-
-def _any_sdd_sandbox(tmp_path: Path) -> Path:
-    """Every target present except the any-sdd session key."""
-    bindir = _schedule_sandbox(tmp_path)
-    for rel in (SCH, SCH_TOKEN):
-        p = tmp_path / rel
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text("sentinel: keep\n")
-    (tmp_path / ANY_SDD_UI).unlink()
-    return bindir
-
-
-def test_any_sdd_ui_key_bootstrapped_once_and_never_printed(tmp_path):
-    bindir = _any_sdd_sandbox(tmp_path)
-    r = _run(tmp_path, bindir, "-x")
-    assert r.returncode == 0, r.stderr
-    assert _encrypted(tmp_path) == [ANY_SDD_UI.replace("/", "_")]
-    secret = _plain(tmp_path, ANY_SDD_UI)
-    key = secret["stringData"]["session-key"]
-    assert secret == _manifest("any-sdd-ui", "session-key", key)
-    assert re.fullmatch(r"[0-9a-f]{64}", key)
-    assert key not in r.stdout + r.stderr
-    (tmp_path / "plain" / ANY_SDD_UI.replace("/", "_")).unlink()
-    (tmp_path / ANY_SDD_UI).write_text("sentinel: keep\n")
-    assert _run(tmp_path, bindir).returncode == 0
-    assert _encrypted(tmp_path) == []
-    assert (tmp_path / ANY_SDD_UI).read_text() == "sentinel: keep\n"
 
 
 def test_history_secrets_bootstrapped(tmp_path):

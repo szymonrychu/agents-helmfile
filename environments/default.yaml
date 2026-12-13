@@ -11,8 +11,6 @@ matrixConnector:
   enabled: true
 gatewayRoutes:
   enabled: true
-anySdd:
-  enabled: true
 rag:
   enabled: true
 embeddings:
