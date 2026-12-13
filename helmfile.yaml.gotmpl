@@ -440,8 +440,11 @@ releases:
     <<: *default
 
   # Local chart (no upstream chart fits): TEI embedding server for agents-mindmap, no database.
+  # Not installed locally: it is scaled to zero (S-369), and the local-path PVC is
+  # WaitForFirstConsumer, so helm --wait never sees it bound on a fresh k3s.
   - name: agents-embeddings
     namespace: agents
+    condition: embeddings.enabled
     chart: charts/agents-embeddings
     timeout: 900
     labels:

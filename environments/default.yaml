@@ -15,3 +15,5 @@ anySdd:
   enabled: true
 rag:
   enabled: true
+embeddings:
+  enabled: true

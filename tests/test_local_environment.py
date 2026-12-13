@@ -25,7 +25,6 @@ CORE = {
     "agents-usage-db",
     "agents-usage",
     "agents-web",
-    "agents-embeddings",
 }
 
 
