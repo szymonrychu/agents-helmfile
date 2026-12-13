@@ -70,7 +70,7 @@ database:
   driver: postgres
 image:
   repository: ghcr.io/szymonrychu/any-rag
-  tag: "0.10.0"
+  tag: "0.10.1"
 ingress:
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod

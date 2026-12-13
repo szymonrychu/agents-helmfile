@@ -443,7 +443,7 @@ releases:
     namespace: rag
     condition: rag.enabled
     chart: oci://harbor.szymonrichert.pl/proxy-ghcr/szymonrychu/charts/any-rag
-    version: 0.10.0
+    version: 0.10.1
     timeout: 600
     needs:
       - rag/any-rag-database
@@ -451,7 +451,7 @@ releases:
       purpose: rag
       application: any-rag
     <<: *default
-    # Overrides the default anchor's list without values/common.yaml: the any-rag 0.10.0 chart schema
+    # Overrides the default anchor's list without values/common.yaml: the any-rag 0.10.1 chart schema
     # rejects the global and imagePullSecrets keys it sets (the live release carries neither).
     values:
     - values/{{`{{ .Release.Name }}`}}/common.yaml

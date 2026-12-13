@@ -7,7 +7,7 @@ pytestmark = pytest.mark.critical
 
 RELEASES = {
     "any-rag-database": ("cnpg/cluster", "0.9.0"),
-    "any-rag": ("oci://harbor.szymonrichert.pl/proxy-ghcr/szymonrychu/charts/any-rag", "0.10.0"),
+    "any-rag": ("oci://harbor.szymonrichert.pl/proxy-ghcr/szymonrychu/charts/any-rag", "0.10.1"),
     "routes-rag": ("oci://harbor.szymonrichert.pl/charts/gateway-routes", "0.3.0"),
 }
 
