@@ -1,7 +1,7 @@
 image:
   repository: harbor.szymonrichert.pl/containers/agents-web
   # Release tag X.Y.Z (git tag vX.Y.Z), never a sha7: Harbor retention prunes sha7 tags.
-  tag: "5.19.0"
+  tag: "5.20.0"
 
 # Served as /config.json: the UI reaches the orchestrator on the same origin under /api.
 backends:
@@ -32,9 +32,6 @@ backends:
   - id: vault
     label: Vault
     basePath: /vault/v1
-  - id: mindmap
-    label: Mindmaps
-    basePath: /mindmap/api/v1
 
 # The UI owns "/" of the host. The orchestrator ingress owns /api and the only
 # cert-manager annotations, so there is one Certificate for agents-orchestrator-tls.

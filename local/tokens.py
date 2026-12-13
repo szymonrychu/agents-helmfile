@@ -89,7 +89,6 @@ def release_values(tokens: Mapping[str, str], profiles: frozenset[str], http_por
     hashes = {
         "agents-vault": _sha256(t["svc_vault"]),
         "agents-taskboard": _sha256(t["svc_taskboard"]),
-        "agents-mindmap": _sha256(t["svc_mindmap"]),
         "agents-usage": _sha256(t["svc_usage"]),
     }
     admin = {"history": {"token": t["up_history"]}}
@@ -109,7 +108,6 @@ def release_values(tokens: Mapping[str, str], profiles: frozenset[str], http_por
             "serviceApi": {"tokenHashes": hashes},
             "usage": {"token": t["up_usage_orch"]},
             "taskboard": {"token": t["up_taskboard_relay"]},
-            "mindmap": {"token": t["up_mindmap_relay"]},
             "vault": {"token": t["up_vault"]},
             "admin": admin,
             "env": {"ORCH_ALLOWED_ORIGINS": public},
@@ -120,7 +118,6 @@ def release_values(tokens: Mapping[str, str], profiles: frozenset[str], http_por
             "orchestrator": {"token": t["svc_taskboard"]},
             "relayToken": t["up_taskboard_relay"],
             "delegateTokens": t["taskboard_delegate"],
-            "mindmapTokens": t["mindmap_taskboard"],
             "usage": {"token": t["up_usage_taskboard"]},
             "publicUrl": public,
         },

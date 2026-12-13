@@ -83,7 +83,7 @@ releases:
   - name: agents-orchestrator
     namespace: agents
     chart: oci://harbor.szymonrichert.pl/charts/agents-orchestrator
-    version: 0.1.0-main.09a4bee
+    version: 0.1.0-main.6c9042f
     timeout: 600
     needs:
       - agents/agents-orchestrator-db
@@ -110,10 +110,8 @@ releases:
     - values/agents-orchestrator/usage-token.secrets.yaml
     - values/agents-orchestrator/chat-token.secrets.yaml
     - values/agents-orchestrator/taskboard-token.secrets.yaml
-    - values/agents-orchestrator/mindmap-token.secrets.yaml
     - values/agents-orchestrator/history-token.secrets.yaml
     - values/agents-orchestrator/service-token-agents-app-connector.secrets.yaml
-    - values/agents-orchestrator/service-token-agents-mindmap.secrets.yaml
     - values/agents-orchestrator/service-token-agents-vault.secrets.yaml
     - values/agents-orchestrator/vault-token.secrets.yaml
     #{{ end }}
@@ -264,7 +262,7 @@ releases:
   - name: agents-taskboard
     namespace: agents
     chart: oci://harbor.szymonrichert.pl/charts/agents-taskboard
-    version: 0.1.0-main.ab824f1
+    version: 0.1.0-main.b74977b
     timeout: 600
     needs:
       - agents/agents-taskboard-db
@@ -273,13 +271,12 @@ releases:
       purpose: agents
       application: agents-taskboard
     <<: *default
-    # Overrides the default anchor's list: the relay, delegate, mindmap and usage token files come after default.
+    # Overrides the default anchor's list: the relay, delegate and usage token files come after default.
     #{{ if ne .Environment.Name "local" }}
     secrets:
     - values/agents-taskboard/default.secrets.yaml
     - values/agents-taskboard/relay-token.secrets.yaml
     - values/agents-taskboard/delegate-token.secrets.yaml
-    - values/agents-taskboard/mindmap-token.secrets.yaml
     - values/agents-taskboard/usage-token.secrets.yaml
     #{{ end }}
 
@@ -368,6 +365,34 @@ releases:
       purpose: agents
       application: agents-mindmap
     <<: *default
+    # S-369 D4: all four mindmap pods scaled to zero. The chart renders `replicas | default 1` for
+    # web and service (0 becomes 1) and a fixed 1 for the notifier and embedder, so values cannot
+    # do it. D5 deletes the release.
+    strategicMergePatches:
+    - apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: agents-mindmap-web
+      spec:
+        replicas: 0
+    - apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: agents-mindmap-service
+      spec:
+        replicas: 0
+    - apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: agents-mindmap-notifier
+      spec:
+        replicas: 0
+    - apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: agents-mindmap-embedder
+      spec:
+        replicas: 0
 
   - name: agents-matrix-connector
     namespace: agents
@@ -392,7 +417,7 @@ releases:
   - name: agents-web
     namespace: agents
     chart: oci://harbor.szymonrichert.pl/charts/agents-web
-    version: 0.1.0-main.b9bd1fe
+    version: 0.1.0-main.83fe81c
     timeout: 600
     needs:
       - agents/agents-webhook
@@ -415,8 +440,11 @@ releases:
     <<: *default
 
   # Local chart (no upstream chart fits): TEI embedding server for agents-mindmap, no database.
+  # Not installed locally: it is scaled to zero (S-369), and the local-path PVC is
+  # WaitForFirstConsumer, so helm --wait never sees it bound on a fresh k3s.
   - name: agents-embeddings
     namespace: agents
+    condition: embeddings.enabled
     chart: charts/agents-embeddings
     timeout: 900
     labels:
