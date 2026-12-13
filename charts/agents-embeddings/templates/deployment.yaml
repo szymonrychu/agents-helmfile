@@ -6,7 +6,7 @@ metadata:
     app.kubernetes.io/name: {{ .Chart.Name }}
     app.kubernetes.io/instance: {{ .Release.Name }}
 spec:
-  replicas: 1
+  replicas: {{ .Values.replicas | int }}
   # One RWO model cache volume: the old pod must release it before the new one starts.
   strategy:
     type: Recreate

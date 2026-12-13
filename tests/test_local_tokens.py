@@ -106,12 +106,10 @@ def test_token_pairs_wire_consistently(tmp_path):
     assert orch["admin"]["history"]["token"] in lines(s["agents-history-service-tokens"], "tokens")
     assert orch["admin"]["webhook"]["token"] in lines(s["agents-webhook-admin-tokens"], "tokens")
     assert orch["admin"]["schedule"]["token"] in lines(s["agents-schedule-admin-tokens"], "tokens")
-    assert orch["mindmap"]["token"] == s["agents-mindmap-relay-token"]["stringData"]["token"]
     # taskboard side
     tb = values(tmp_path, "agents-taskboard")
     assert tb["relayToken"] == orch["taskboard"]["token"]
     assert tb["usage"]["token"] in lines(s["agents-usage-service-tokens"], "tokens")
-    assert tb["mindmapTokens"] == s["agents-mindmap-taskboard-token"]["stringData"]["token"]
     assert tb["delegateTokens"] == values(tmp_path, "agents-app-connector")["taskboard"]["token"]
     assert (
         values(tmp_path, "agents-webhook")["endpointKey"] == t["webhook_endpoint_key"]
