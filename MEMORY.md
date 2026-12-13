@@ -2,6 +2,7 @@
 
 Lessons that outlive a session. Newest first.
 
+- 2026-12-13: **T-1573 pin: agents-orchestrator 16.19.2** (chart `0.1.0-main.09a4bee`, tag v16.19.2 at 09a4bee): the chat_protocol_failed notice waits a 10 s grace and is dropped when a later send reaches the room.
 - 2026-12-13: **S-366 pin: agents-orchestrator 16.19.1** (chart `0.1.0-main.fdd2c08`, tag v16.19.1 at fdd2c08) and agents-schedule 0.14.1 (chart `0.1.0-main.e366c76`, tag v0.14.1 at e366c76).
 - 2026-12-12: **S-366 pin: agents-orchestrator 16.19.0** (chart `0.1.0-main.464ae1a`, tag v16.19.0 at 464ae1a) and agents-schedule 0.14.0 (chart `0.1.0-main.3f41915`, tag v0.14.0 at 3f41915).
 - 2026-12-12: **S-369 T-1550: the three hand-managed `rag` releases (any-rag-database cnpg 0.9.0, any-rag 0.10.0, routes-rag gateway-routes 0.3.0) are declared here**, values from `helm get values`. Why: the tenant change needs a reviewed path. any-rag skips values/common.yaml (chart schema rejects global/imagePullSecrets; live had neither). The tenant `agents` also lists group rag-users: the owner is then granted two tenants and must send X-Any-Rag-Tenant (UI shows a picker). `.hook.sh` applies the global raw/ files only for namespace agents (so the rag releases do not get them; their objects name namespace agents, kubectl refuses the mismatch). Live manifests were post-rendered, so `helmfile diff` of any-rag shows key-order noise besides the real change (tenant block, config checksum).
