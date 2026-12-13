@@ -30,7 +30,6 @@ COMPONENTS = (
     "agents-app-connector",
     "agents-vault",
     "agents-mindmap",
-    "any-sdd",
     "any-rag",
 )
 # Every installed release of helmfile.yaml.gotmpl; test_every_installed_release_is_guarded keeps
@@ -47,7 +46,6 @@ RELEASES = (
     "agents-app-connector-db",
     "agents-vault-db",
     "agents-mindmap-db",
-    "any-sdd-db",
     "agents-history-db",
     "agents-webhook",
     "agents-schedule",
@@ -57,7 +55,6 @@ RELEASES = (
     "agents-history",
     "agents-vault",
     "agents-mindmap",
-    "any-sdd",
     "agents-matrix-connector",
     "agents-web",
     "agents-embeddings",

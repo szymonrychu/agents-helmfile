@@ -50,14 +50,6 @@ routes:
     clientCIDRs: {deny: *denylist}
     rateLimit: {rps: 5}
     bodyLimit: 9Mi
-  # Own host, no sharedPolicy: any-sdd verifies its own bearer (API, MCP) and session (UI), and an
-  # Envoy login would break MCP bearer clients. Its routes are rooted at /, so no lab path.
-  any-sdd:
-    hostnames: [sdd.szymonrichert.pl]
-    rules:
-      - matches: [{path: {type: PathPrefix, value: /}}]
-        backend: {service: any-sdd, port: 8080}
-    bodyLimit: 8Mi
   agents-history:
     hostnames: *hosts
     rules:

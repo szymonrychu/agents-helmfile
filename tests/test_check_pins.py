@@ -41,7 +41,6 @@ CHARTS = (
     "agents-app-connector",
     "agents-vault",
     "agents-mindmap",
-    "any-sdd",
     "any-rag",
 )
 GREEN = (
@@ -148,7 +147,6 @@ def tree(tmp_path):
         "agents-app-connector",
         "agents-vault",
         "agents-mindmap",
-        "any-sdd",
         "any-rag",
     ):
         (root / "values" / release).mkdir()
@@ -230,8 +228,6 @@ def expected_pins(tree: Path) -> dict[str, tuple[str, str]]:
     pins["agents-vault:image.tag"] = ("agents-vault", str(vault["image"]["tag"]))
     mindmap = yaml.safe_load((tree / "values/agents-mindmap/common.yaml").read_text())
     pins["agents-mindmap:image.tag"] = ("agents-mindmap", str(mindmap["image"]["tag"]))
-    any_sdd = yaml.safe_load((tree / "values/any-sdd/common.yaml").read_text())
-    pins["any-sdd:image.tag"] = ("any-sdd", str(any_sdd["image"]["tag"]))
     any_rag = yaml.safe_load((tree / "values/any-rag/common.yaml").read_text())
     pins["any-rag:image.tag"] = ("any-rag", str(any_rag["image"]["tag"]))
     agent = orch["agentImage"].rsplit("/", 1)[1].split(":")
@@ -663,18 +659,6 @@ def test_release_version_resolves_through_tag(tree):
             "agents-mindmap",
             "helmfile.yaml.gotmpl",
             r"(charts/agents-mindmap\n)\s+version: \S+\n",
-            r"\1",
-        ),
-        (
-            "any-sdd:image.tag",
-            "values/any-sdd/common.yaml",
-            r'^(  tag: )"\S+"',
-            r"\g<1>1343836",
-        ),
-        (
-            "any-sdd",
-            "helmfile.yaml.gotmpl",
-            r"(charts/any-sdd\n)\s+version: \S+\n",
             r"\1",
         ),
         (
