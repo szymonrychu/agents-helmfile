@@ -7,7 +7,7 @@ Pin sources: the chart `version:` of the main-built releases in helmfile.yaml.go
 image tags in values/agents-orchestrator/common.yaml (`image.tag`, `agentImage`,
 `env.ORCH_AGENT_IMAGES`), values/agents-web/common.yaml, values/agents-usage/common.yaml,
 values/agents-taskboard/common.yaml, values/agents-history/common.yaml,
-values/agents-app-connector/common.yaml, values/agents-vault/common.yaml, values/agents-mindmap/common.yaml and values/any-rag/common.yaml (`image.tag`). A chart maps to the
+values/agents-app-connector/common.yaml, values/agents-vault/common.yaml and values/agents-mindmap/common.yaml (`image.tag`). A chart maps to the
 repo named by its chart path, an image to the repo named by its image name, both under
 szymonrychu. `0.1.0-main.<sha7>` (or `0.1.0-main.g<sha7>`) and an image sha7 resolve to that commit, a release version
 `X.Y.Z` through tag `vX.Y.Z`. A pin passes only when its commit has at least one check run and
@@ -48,7 +48,6 @@ HISTORY_VALUES = Path("values/agents-history/common.yaml")
 APP_CONNECTOR_VALUES = Path("values/agents-app-connector/common.yaml")
 VAULT_VALUES = Path("values/agents-vault/common.yaml")
 MINDMAP_VALUES = Path("values/agents-mindmap/common.yaml")
-ANY_RAG_VALUES = Path("values/any-rag/common.yaml")
 TAG_VALUES = (
     ("agents-web", WEB_VALUES),
     ("agents-usage", USAGE_VALUES),
@@ -57,7 +56,6 @@ TAG_VALUES = (
     ("agents-app-connector", APP_CONNECTOR_VALUES),
     ("agents-vault", VAULT_VALUES),
     ("agents-mindmap", MINDMAP_VALUES),
-    ("any-rag", ANY_RAG_VALUES),
 )
 CHART_RELEASES = (
     "agents-orchestrator",
@@ -71,7 +69,6 @@ CHART_RELEASES = (
     "agents-app-connector",
     "agents-vault",
     "agents-mindmap",
-    "any-rag",
 )
 GREEN = frozenset({"success", "neutral", "skipped"})
 MAIN_BUILD = re.compile(r"\d+\.\d+\.\d+-main\.g?([0-9a-f]{7,40})")

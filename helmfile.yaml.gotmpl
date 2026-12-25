@@ -1,7 +1,5 @@
 # All releases live in namespace `agents`, which helm creates on first install
-# (the hook also pre-creates it so raw/regcred.pre.secrets.yaml can land first),
-# except the three any-rag releases of namespace `rag` (S-369): any-rag-database, any-rag
-# and routes-rag. The hook applies the global raw/ files in namespace agents only.
+# (the hook also pre-creates it so raw/regcred.pre.secrets.yaml can land first).
 # Environments (default = production, local = docker-compose k3s) live in a base so
 # this file stays one YAML document (helmfile refuses environments and releases in one part).
 bases:
@@ -174,12 +172,6 @@ releases:
       application: agents-history
     <<: *default
 
-  # Retired (S-397): sdd.szymonrichert.pl is served from namespace rag. Apply uninstalls it.
-  - name: any-sdd-db
-    namespace: agents
-    chart: cnpg/cluster
-    installed: false
-
   - name: agents-taskboard-db
     namespace: agents
     chart: cnpg/cluster
@@ -319,12 +311,6 @@ releases:
       application: agents-history
     <<: *default
 
-  # Retired (S-397): sdd.szymonrichert.pl is served from namespace rag. Apply uninstalls it.
-  - name: any-sdd
-    namespace: agents
-    chart: oci://harbor.szymonrichert.pl/proxy-ghcr/szymonrychu/charts/any-sdd
-    installed: false
-
   - name: agents-vault
     namespace: agents
     chart: oci://harbor.szymonrichert.pl/charts/agents-vault
@@ -435,62 +421,4 @@ releases:
     labels:
       purpose: agents
       application: agents-embeddings
-    <<: *default
-
-  # any-rag (S-369): own namespace `rag`, adopted from hand-managed helm releases; values are
-  # the live `helm get values` plus the agents tenant. The chart is the ghcr chart through the
-  # Harbor proxy-ghcr; its image is ghcr.io/szymonrychu/any-rag at the chart appVersion.
-  - name: any-rag-database
-    namespace: rag
-    condition: rag.enabled
-    chart: cnpg/cluster
-    version: 0.9.0
-    force: false
-    timeout: 600
-    labels:
-      purpose: rag
-      application: any-rag
-    <<: *default
-
-  - name: any-rag
-    namespace: rag
-    condition: rag.enabled
-    chart: oci://harbor.szymonrichert.pl/proxy-ghcr/szymonrychu/charts/any-rag
-    version: 0.10.1
-    timeout: 600
-    needs:
-      - rag/any-rag-database
-    labels:
-      purpose: rag
-      application: any-rag
-    <<: *default
-    # Overrides the default anchor's list without values/common.yaml: the any-rag 0.10.1 chart schema
-    # rejects the global and imagePullSecrets keys it sets (the live release carries neither).
-    values:
-    - values/{{`{{ .Release.Name }}`}}/common.yaml
-    - values/{{`{{ .Release.Name }}`}}/{{`{{ .Environment.Name }}`}}.yaml
-    #{{ if eq .Environment.Name "local" }}
-    - '{{ requiredEnv "AGENTS_LOCAL_STATE_DIR" }}/values/{{`{{ .Release.Name }}`}}.yaml'
-    #{{ end }}
-    # The chart has no imagePullSecrets value; the live release carried it via a post-render patch
-    # (Harbor proxy rewrite needs regcred, present in namespace rag).
-    strategicMergePatches:
-    - apiVersion: apps/v1
-      kind: Deployment
-      metadata:
-        name: any-rag
-      spec:
-        template:
-          spec:
-            imagePullSecrets:
-            - name: regcred
-
-  - name: routes-rag
-    namespace: rag
-    condition: rag.enabled
-    chart: oci://harbor.szymonrichert.pl/charts/gateway-routes
-    version: 0.3.0
-    labels:
-      purpose: rag
-      application: any-rag
     <<: *default

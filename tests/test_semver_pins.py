@@ -30,7 +30,6 @@ COMPONENTS = (
     "agents-app-connector",
     "agents-vault",
     "agents-mindmap",
-    "any-rag",
 )
 # Every installed release of helmfile.yaml.gotmpl; test_every_installed_release_is_guarded keeps
 # this list equal to what `helmfile build` renders.
@@ -59,9 +58,6 @@ RELEASES = (
     "agents-web",
     "agents-embeddings",
     "gateway-routes",
-    "any-rag-database",
-    "any-rag",
-    "routes-rag",
 )
 # Releases whose image is not a harbor containers build and so is outside the X.Y.Z rule above:
 # pinned instead by exact upstream tag plus sha256 digest (test_non_harbor_exceptions_pinned).

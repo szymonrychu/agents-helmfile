@@ -94,7 +94,7 @@ def test_prepare_aborts_on_other_kubectl_errors(repo_root, tmp_path):
 
 
 def test_prepare_skips_global_raw_outside_namespace_agents(repo_root, tmp_path):
-    """The any-rag releases (namespace rag) must not diff or apply the global raw/ files."""
+    """A release outside namespace agents must not diff or apply the global raw/ files."""
     bindir = tmp_path / "bin"
     bindir.mkdir()
     log = tmp_path / "kubectl.log"
@@ -107,7 +107,7 @@ def test_prepare_skips_global_raw_outside_namespace_agents(repo_root, tmp_path):
     (raw / "networkpolicies.pre.yaml").write_text("x: y\n")
     env = {k: v for k, v in os.environ.items() if k != "BASH_ENV"}
     env["PATH"] = f"{bindir}:{os.environ['PATH']}"
-    for release, namespace, expect in (("any-rag", "rag", False), ("agents-web", "agents", True)):
+    for release, namespace, expect in (("other", "other", False), ("agents-web", "agents", True)):
         log.write_text("")
         proc = subprocess.run(  # noqa: PLW1510
             [str(tmp_path / ".hook.sh"), str(tmp_path), "prepare", release, namespace, "1"],
