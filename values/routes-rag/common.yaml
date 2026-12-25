@@ -1,9 +1,0 @@
-routes:
-  rag:
-    bodyLimit: 25Mi
-    hostnames:
-      - rag.szymonrichert.pl
-    rules:
-      - backend:
-          port: 8080
-          service: any-rag
